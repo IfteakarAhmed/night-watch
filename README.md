@@ -132,4 +132,4 @@ Spring Boot (Spring Web, embedded Tomcat, Logback), Jackson, JUnit 5 and Spring 
 - A FRAUD verdict on any processed TRANSFER marks its payee as a confirmed fraudster; LEGIT never does.
 
 ## Deployed version
-Commit: `<FINAL_COMMIT_HASH>` — URL: `<RENDER_URL>`
+Commit: `c3b9474cbad41ae93ad8ba327d698d7f345a8295` — URL: `<RENDER_URL>`
