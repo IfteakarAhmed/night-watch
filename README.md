@@ -16,6 +16,11 @@ optional `CLAUDE_MODEL`, `GEMINI_MODEL`, `NVIDIA_MODEL`, `PORT`.
 ## Architecture
 See CLAUDE.md package layout (`com.nightwatch.*`). _TODO: fill in._
 
+## Tests
+- `mvn package` runs the unit tests and the Night 0 replay (rules injected in the test only).
+- `python3 tests/replay_night0.py --url http://localhost:8080` replays Night 0 over HTTP with LLM-compiled rules (PASS/FAIL per delivery).
+- `python3 tests/stress.py --url http://localhost:8080` runs 3 parallel nights: 30-request rush, gap timeout + late copy, duplicates, mid-night RULES_UPDATE; fails if any answer is wrong or latency >= 3 s.
+
 ## AI tools used
 Claude Code, Claude API, Gemini API, NVIDIA NIM.
 
@@ -28,6 +33,9 @@ Validation (a false 400 on a valid event costs more than a missed invalid one, s
 
 Pipeline / ordering:
 - If processing an event crashes or a request waits over 7.5 s, the answer is a 200 fallback (ACK, or APPROVE for money) instead of a 5xx.
+- The request body is read as raw bytes and decoded as UTF-8 whatever the Content-Type header says; answers are UTF-8 JSON.
+- Rule compiler: LlmRuleCompiler when any of ANTHROPIC_API_KEY / GEMINI_API_KEY / NVIDIA_API_KEY is set (built on a background thread so startup and /health never wait); with no key at all, StubRuleCompiler (every event gets the ruleset default).
+- version, default, id, priority and enabled always come from the ruleset JSON, never from the LLM. Priorities may exceed 32 bits, so rules are ranked by exact (BigInteger priority, id code points) before evaluation.
 - Ruleset compilation runs in the background with a 6 s limit; on failure SESSION_START falls back to the default-only ruleset and RULES_UPDATE keeps the previous ruleset. 422 is never returned.
 - Hold capacity hour = the date and hour of the event's own `ts` (already Dhaka time).
 - ANALYST_VERDICT FRAUD on any processed TRANSFER (whatever its decision) marks its `counterparty.account_id` as a confirmed fraudster; LEGIT never does.

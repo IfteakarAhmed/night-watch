@@ -9,6 +9,7 @@ import com.nightwatch.ledger.Ledger;
 import com.nightwatch.rule.RuleCompiler;
 import com.nightwatch.rule.RuleEngine;
 import com.nightwatch.rule.RuleResult;
+import com.nightwatch.rule.RulesetJson;
 import com.nightwatch.rule.StubRuleCompiler;
 import com.nightwatch.rule.model.CompiledRuleset;
 import com.nightwatch.rule.model.Decision;
@@ -61,7 +62,7 @@ public class DecisionPipeline implements EventProcessor {
     private void startCompile(Session s, JsonNode rulesJson, CompletableFuture<CompiledRuleset> previous) {
         CompletableFuture<CompiledRuleset> f;
         try {
-            f = compiler.compile(rulesJson).copy();
+            f = compiler.compile(rulesJson).thenApply(rs -> RulesetJson.applyJsonFields(rs, rulesJson));
         } catch (Throwable t) {
             f = CompletableFuture.failedFuture(t);
         }

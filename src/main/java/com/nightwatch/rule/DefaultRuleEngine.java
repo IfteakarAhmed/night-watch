@@ -86,7 +86,7 @@ public class DefaultRuleEngine implements RuleEngine {
         }
     }
 
-    static int compareCodePoints(String a, String b) {
+    public static int compareCodePoints(String a, String b) {
         int i = 0, j = 0;
         while (i < a.length() && j < b.length()) {
             int ca = a.codePointAt(i), cb = b.codePointAt(j);

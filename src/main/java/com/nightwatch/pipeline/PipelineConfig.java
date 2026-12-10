@@ -3,7 +3,10 @@ package com.nightwatch.pipeline;
 import com.nightwatch.feature.SessionFactResolver;
 import com.nightwatch.feature.FactResolverFactory;
 import com.nightwatch.order.Sequencer;
+import com.nightwatch.rule.BackgroundRuleCompiler;
 import com.nightwatch.rule.RuleCompiler;
+import com.nightwatch.rule.compiler.CompilerConfig;
+import com.nightwatch.rule.compiler.LlmRuleCompiler;
 import com.nightwatch.rule.RuleEngine;
 import com.nightwatch.rule.StubRuleCompiler;
 import com.nightwatch.rule.DefaultRuleEngine;
@@ -17,7 +20,17 @@ public class PipelineConfig {
     @Bean
     @ConditionalOnMissingBean
     RuleCompiler ruleCompiler() {
-        return new StubRuleCompiler();
+        CompilerConfig cfg;
+        try {
+            cfg = CompilerConfig.fromEnv();
+        } catch (RuntimeException e) {
+            return new StubRuleCompiler();
+        }
+        if (cfg.anthropicKey() == null && cfg.geminiKey() == null && cfg.nvidiaKey() == null) {
+            // no API key at all: rules cannot be translated, every event gets the ruleset default
+            return new StubRuleCompiler();
+        }
+        return new BackgroundRuleCompiler(() -> new LlmRuleCompiler(cfg), new StubRuleCompiler());
     }
 
     @Bean
