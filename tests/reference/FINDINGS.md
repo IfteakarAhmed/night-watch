@@ -35,7 +35,21 @@ The cost was about $0.22 of Claude spend for the 48 distinct texts. Later runs r
 
 ---
 
-## F1. Java bug: the first compile after a cold start takes 7–8 s, past the ~6 s wait, so the first events run with no rules
+## F1. FIXED in 93c023a / 83d80a6. Java bug: the first compile after a cold start took 7–8 s, past the ~6 s wait, so the first events ran with no rules
+
+**Re-verified 10 Dec, 20:55 BST.** Fresh process built from main at 83d80a6, `CLAUDE_EFFORT` unset, seed 7, all 48 texts uncompiled:
+
+| | Before the fix (f161ba4) | After (main at 83d80a6) |
+|---|---|---|
+| Compiles over 5 s | 3 (7.1–7.8 s) | **0** |
+| Slowest compile | 7.8 s | 4.1 s (V02-1, 4 texts) |
+| Agreement | 97.80% (163 failed checks) | **100.00%** (7,419 checks) |
+| Claude spend | $0.22 | **$0.09** |
+| Claude calls OK / failed / HTTP 400 | 19 / 7 / 7+ | 24 / 0 / 0 |
+| Gemini or NVIDIA fallbacks | 14 | 0 |
+| Slowest single request | 6.00 s | 4.13 s |
+
+The original report follows.
 
 **Marks at stake: high.** Every hidden night brings texts the service has never seen. A missing ruleset hits decisions, matched_rules, reason_codes and every facts value. It then cascades into balance_after and INSUFFICIENT_FUNDS for the rest of that account's night. In the cold run it cost 163 of 7419 checks (2.2%), all in 3 of the first 10 nights (VER-02, VER-05, VER-06).
 
