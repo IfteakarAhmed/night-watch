@@ -23,8 +23,11 @@ final class ClaudeClient implements LlmClient {
     private static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
     /** Process-wide spend in micro-dollars (shared by every session). */
     static final AtomicLong SPENT_MICRO_USD = new AtomicLong();
-    /** Set when the API refused the refusal-fallback beta: later calls go without it. */
-    private static volatile boolean fallbackRejected = false;
+    /**
+     * Set after a 400 on the full request (refusal-fallback beta, thinking or effort not accepted for
+     * this model): later calls send only model, max_tokens, system and messages.
+     */
+    private static volatile boolean minimal = false;
 
     private final String key;
     private final String model;
@@ -59,9 +62,9 @@ final class ClaudeClient implements LlmClient {
         try {
             resp = Http.postJson(URL, headers(), body(system, messages), timeout);
         } catch (Http.StatusException e) {
-            if (e.status == 400 && !fallbackRejected && (e.body.contains("fallback") || e.body.contains("beta"))) {
-                log.warn("Claude rejected the refusal-fallback beta; retrying without it");
-                fallbackRejected = true;
+            if (e.status == 400 && !minimal) {
+                log.warn("Claude rejected the full request ({}); retrying with a minimal one", e.getMessage());
+                minimal = true;
                 resp = Http.postJson(URL, headers(), body(system, messages), timeout);
             } else {
                 throw e;
@@ -86,7 +89,7 @@ final class ClaudeClient implements LlmClient {
     }
 
     private Map<String, String> headers() {
-        if (fallbackRejected || !model.startsWith("claude-sonnet-5-5")) {
+        if (minimal || !model.startsWith("claude-sonnet-5-5")) {
             return Map.of("x-api-key", key, "anthropic-version", "2023-06-01");
         }
         return Map.of("x-api-key", key, "anthropic-version", "2023-06-01", "anthropic-beta", FALLBACK_BETA);
@@ -106,12 +109,13 @@ final class ClaudeClient implements LlmClient {
             o.put("role", m.role());
             o.put("content", m.text());
         }
+        if (minimal) return b;
         if (isLegacy(model)) {
             b.put("temperature", 0); // 4.x and older still accept it
         } else if (model.startsWith("claude-sonnet-5-5")) {
             b.putObject("thinking").put("type", "between_tools"); // thinking off: fastest translation
             b.putObject("output_config").put("effort", effort);
-            if (!fallbackRejected) b.put("fallbacks", "default");
+            b.put("fallbacks", "default"); // server-side retry on another model if a request is refused
         } else {
             b.putObject("output_config").put("effort", "low");
         }

@@ -265,20 +265,20 @@ public class LlmRuleCompiler implements RuleCompiler {
     static JsonNode extractArray(String text) throws IOException {
         String s = text.strip();
         int a = s.indexOf('[');
-        int b = s.lastIndexOf(']');
+        int o = s.indexOf('{');
         JsonNode n;
-        if (a >= 0 && b > a) {
-            n = MAPPER.readTree(s.substring(a, b + 1));
+        if (a >= 0 && (o < 0 || a < o)) {
+            n = MAPPER.readTree(s.substring(a, s.lastIndexOf(']') + 1));
         } else {
-            n = MAPPER.readTree(s.substring(Math.max(0, s.indexOf('{'))));
+            n = MAPPER.readTree(s.substring(Math.max(0, o), s.lastIndexOf('}') + 1));
         }
-        if (n.isObject()) { // e.g. {"rules":[...]} or a single item
+        if (n.isObject() && !n.has("when")) { // e.g. {"rules":[...]}
             for (Iterator<JsonNode> it = n.elements(); it.hasNext(); ) {
                 JsonNode v = it.next();
                 if (v.isArray()) return v;
             }
-            return JsonNodeFactory.instance.arrayNode().add(n);
         }
+        if (n.isObject()) return JsonNodeFactory.instance.arrayNode().add(n); // a single item
         if (!n.isArray()) throw new IOException("not an array");
         return n;
     }

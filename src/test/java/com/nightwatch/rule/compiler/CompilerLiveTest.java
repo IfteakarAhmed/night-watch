@@ -1,0 +1,91 @@
+package com.nightwatch.rule.compiler;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nightwatch.rule.model.CompiledRule;
+import com.nightwatch.rule.model.CompiledRuleJson;
+import com.nightwatch.rule.model.CompiledRuleset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Runs every case of compiler_cases.json through the real LLM and compares meaning exactly.
+ * Skipped unless the provider's key is set (environment or .env). Choose the provider with
+ * LIVE_PROVIDER=claude (default) | gemini | nvidia | all, and the ruleset size with LIVE_RULESET_SIZE.
+ */
+class CompilerLiveTest {
+
+    @Test
+    void compilesEveryCaseExactly() throws Exception {
+        CompilerConfig cfg = CompilerConfig.fromEnv();
+        String which = System.getenv().getOrDefault("LIVE_PROVIDER", "claude");
+        List<LlmClient> clients = switch (which) {
+            case "gemini" -> List.of(new GeminiClient(cfg.geminiKey(), cfg.geminiModel()));
+            case "nvidia" -> List.of(new NvidiaClient(cfg.nvidiaKey(), cfg.nvidiaModel()));
+            case "all" -> LlmRuleCompiler.providers(cfg);
+            default -> List.of(new ClaudeClient(cfg.anthropicKey(), cfg.claudeModel(), cfg.claudeEffort(), cfg.claudeBudgetUsd()));
+        };
+        assumeTrue(clients.stream().anyMatch(LlmClient::available), "no key for LIVE_PROVIDER=" + which + ": live compile skipped");
+
+        LlmRuleCompiler compiler = new LlmRuleCompiler(clients, new CompileCache(), cfg.callTimeout(), cfg.rulesPerCall());
+        List<CompilerCases.Case> cases = CompilerCases.load();
+        int size = Integer.parseInt(System.getenv().getOrDefault("LIVE_RULESET_SIZE", "4"));
+        Map<String, CompiledRule> got = new HashMap<>();
+        List<String> timing = new ArrayList<>();
+        double before = ClaudeClient.spentUsd();
+        for (int from = 0, n = 0; from < cases.size(); from += size, n++) {
+            List<CompilerCases.Case> part = cases.subList(from, Math.min(cases.size(), from + size));
+            double c0 = ClaudeClient.spentUsd();
+            long t0 = System.nanoTime();
+            CompiledRuleset rs = compiler.compile(ruleset("LIVE-" + n, part)).get();
+            timing.add(String.format("ruleset %d (%d rules): %d ms, $%.5f", n, part.size(),
+                    (System.nanoTime() - t0) / 1_000_000, ClaudeClient.spentUsd() - c0));
+            rs.rules().forEach(r -> got.put(r.id(), r));
+        }
+        double spent = ClaudeClient.spentUsd() - before;
+
+        List<String> failures = new ArrayList<>();
+        for (int i = 0; i < cases.size(); i++) {
+            CompilerCases.Case c = cases.get(i);
+            CompiledRule r = got.get("case-" + i);
+            if (r == null) {
+                failures.add(c.name() + ": NOT COMPILED");
+                continue;
+            }
+            JsonNode actual = CompiledRuleJson.toJson(r);
+            JsonNode want = CompilerCases.canonical(c.expected());
+            JsonNode have = CompilerCases.canonical(actual);
+            if (!want.equals(have)) {
+                failures.add(c.name() + "\n    expected " + want + "\n    actual   " + have + "\n    raw      " + actual);
+            }
+        }
+        System.out.println("=== live compile with " + which + " ===");
+        timing.forEach(t -> System.out.println("  " + t));
+        System.out.printf("  Claude spend this run: $%.5f for %d rulesets (%.5f per ruleset)%n", spent,
+                timing.size(), spent / timing.size());
+        System.out.println("  " + (cases.size() - failures.size()) + "/" + cases.size() + " cases exact");
+        failures.forEach(f -> System.out.println("  FAIL " + f));
+        assertTrue(failures.isEmpty(), failures.size() + " case(s) mistranslated");
+    }
+
+    private static JsonNode ruleset(String version, List<CompilerCases.Case> part) throws Exception {
+        List<CompilerCases.Case> all = CompilerCases.load();
+        ObjectNode rs = JsonNodeFactory.instance.objectNode();
+        rs.put("version", version);
+        rs.putObject("default").put("decision", "APPROVE").put("reason", "NONE");
+        ArrayNode rules = rs.putArray("rules");
+        for (CompilerCases.Case c : part) {
+            int idx = all.stream().map(CompilerCases.Case::name).toList().indexOf(c.name());
+            rules.addObject().put("id", "case-" + idx).put("priority", idx).put("enabled", true).put("text", c.text());
+        }
+        return rs;
+    }
+}
