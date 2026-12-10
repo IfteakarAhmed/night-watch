@@ -115,11 +115,50 @@ None of these was ever contradicted. The grader may still see them differently.
 3. **`txn.geo_is_home` on CARD_TXN and BILL_PAY** is missing (null in facts), since those events carry no geo (Rule Language §1.5: "Money-out events that carry a geo; missing on the others").
 4. **`counterparty.confirmed_fraud`** is `false`, not missing, on a transfer to a payee that was never confirmed. It is null on non-transfers.
 
+## F5. Messy-delivery round (10 Dec, 21:01 BST): 100% agreement, plus one timing risk
+
+**Setup.** `messy.py` builds one delivery plan per seed-7 base night (plan seed 11, `messy/`). Expected answers come from the reference re-run over each night without its dropped seqs.
+
+**Run.** Fresh instance built from main (code identical to 83d80a6), `CLAUDE_EFFORT` unset, all 48 texts uncompiled. Claude spend $0.093, no compile over 5 s.
+
+**Result.** 40 nights, 1,295 deliveries, every one compared on status and body: **0 disagreements, 100.00%**.
+
+| delivery kind | count | what it checks | spec |
+|---|---|---|---|
+| dropped seq, successor (`after_drop`) | 47 | the successor waits about gap_timeout_ms, then the night moves on without the dropped seq (it is not in history or the ledger) | PS §6.2 "Gap timeout … 1500 ms in every night" |
+| late copy of a dropped seq | 47 | sent ≥ 6.5 s after the gap began (≥ 4 s after give-up) → 409 STALE_SEQ | PS §8.4 "An event arrives after the night has already moved past its seq without it"; §6.2 |
+| wave | 609 | up to 30 consecutive seqs at once, shuffled, total spread < 1 s, many money events on one account, some with the RULES_UPDATE inside the wave | PS §6 "The events of a night may not reach you in the order they happened" |
+| duplicate of a pending seq, during a gap | 47 | same answer as the original | PS §6 "Answer a duplicate with exactly the response you gave that seq the first time" |
+| duplicate of a done seq, during a gap | 47 | stored answer, sent while the night is blocked | same |
+| duplicate of a done seq | 30 | stored answer | same |
+| duplicate of a pre-update seq, sent after a RULES_UPDATE | 48 | the old answer, not a re-evaluation | same, "even if the rules have changed since" |
+| changed payload of a pending seq | 19 | 409 PAYLOAD_MISMATCH | PS §8.4 "A seq you already have arrives with a different payload" |
+| changed payload of a done seq | 4 | 409 PAYLOAD_MISMATCH | same |
+| invalid, then the valid event with the same seq | 43 | 400 with the right code (MALFORMED_JSON 12, INVALID_FIELD 8, MISSING_FIELD 7, UNKNOWN_ACCOUNT 8, UNKNOWN_SESSION 8). The valid event still gets its normal answer. | PS §8.4 "An invalid event (400) changes no state, is not stored, and does not take its seq's turn" |
+| SESSION_START | 40 | ACK | PS §6 |
+
+**Risk (not a disagreement): the 8 s limit is shared by the gap wait and a rules compile.**
+- Slowest delivery: 5.19 s, in VER-01 (`messy/night_01.json`, steps 3–4).
+  - The RULES_UPDATE (2 new texts, 3.1 s cold compile) was sent inside a wave covering seqs 3–13.
+  - Seq 14 was dropped.
+  - Seq 15, a TRANSFER, waited the 1.5 s gap timeout and then the rest of that compile.
+- Margin left: 2.8 s.
+  - Before the F1 fix, a 7–8 s compile in the same spot would have passed 8 s and failed every check of that event.
+  - A slow provider at grading time could still do it.
+- Minimal reproduction:
+  1. RULES_UPDATE at seq u with 4 never-seen texts.
+  2. Drop seq u+1.
+  3. Send a money event at u+2 right after u.
+  4. Its latency is about 1.5 s + the compile time.
+- PS §5.1: "No response within 8 seconds: Timeout. Every check on that event fails". RL §1.8: "Compiling counts towards the 8-second limit of that request."
+
+**Checker sanity.** The same `compare()` caught the 163 real disagreements of the F1 cold run. The error checks compare status and `error` code exactly.
+
 ## Not covered by this reference
 
-- Out-of-order delivery, duplicates, PAYLOAD_MISMATCH, STALE_SEQ and gap timeouts: the reference is in-order only.
-- 400 validation errors.
 - Non-NFC memo text, amounts above 32 bits, and keys whose JSON types differ between events.
+- Several nights sharing one session id, and a dropped RULES_UPDATE or a dropped seq inside a wave. Drops in this round are always followed by a sequential successor.
+- Payload mismatch on a seq that was given up (STALE_SEQ vs PAYLOAD_MISMATCH is not settled by the spec), so it is not generated.
 
 ## How to re-run
 
@@ -128,4 +167,5 @@ python3 tests/reference/ref_engine.py                       # Night 0 self-check
 python3 tests/reference/gen_nights.py --seed 7              # writes tests/reference/nights/
 python3 tests/reference/run_compare.py --jobs 10            # needs the service on :8080
 python3 tests/reference/analyze.py                          # groups diffs from last_run.json
+python3 tests/reference/messy.py gen && python3 tests/reference/messy.py run   # messy-delivery round
 ```

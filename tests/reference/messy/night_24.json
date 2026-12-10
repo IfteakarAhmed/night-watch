@@ -1,0 +1,1084 @@
+{
+ "night": "VER-24",
+ "drops": [
+  7
+ ],
+ "rule_keys": {
+  "R-isnew_num1": "isnew_num1",
+  "R-fraudpayee": "fraudpayee",
+  "R-devbig": "devbig",
+  "R-devpeople": "devpeople",
+  "R-senders15": "senders15"
+ },
+ "steps": [
+  {
+   "op": "send",
+   "tag": "start",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:00:00+06:00",
+    "received_at": "2026-12-10T22:00:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:00:00+06:00",
+     "night_end": "2026-12-11T04:00:00+06:00",
+     "hold_capacity_per_hour": 5,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-240",
+       "customer_id": "C-240",
+       "balance": 120000
+      },
+      {
+       "account_id": "A-241",
+       "customer_id": "C-241",
+       "balance": 200000
+      },
+      {
+       "account_id": "A-242",
+       "customer_id": "C-242",
+       "balance": 120000
+      },
+      {
+       "account_id": "A-243",
+       "customer_id": "C-243",
+       "balance": 120000
+      }
+     ],
+     "rules": {
+      "version": "V24-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-isnew_num1",
+        "priority": 20,
+        "enabled": true,
+        "text": "If whether the payee is new equals the number 1, decline it as mule activity and don't check any further rules."
+       },
+       {
+        "id": "R-fraudpayee",
+        "priority": 10,
+        "enabled": true,
+        "text": "If the bank's analysts have confirmed the payee as a fraudster, decline it as a social engineering scam, freeze the account, and don't check any further rules."
+       },
+       {
+        "id": "R-devbig",
+        "priority": 10,
+        "enabled": false,
+        "text": "Decline it as an account takeover and freeze the account when both the same device made 2 or more transfers or MFS cash-outs of at least 10000 Taka each in the 60 minutes before this one, and the same device had at least 1 failed login in the 30 minutes before this one. Don't check any further rules."
+       },
+       {
+        "id": "R-devpeople",
+        "priority": 20,
+        "enabled": true,
+        "text": "If either the same device was used by 2 or more different customers for logins or transfers in the 60 minutes before this one, or the same customer logged in from at least 2 different devices in the 60 minutes before this one, hold it for the analysts as an account takeover, and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 2,
+    "ts": "2026-12-10T22:02:00+06:00",
+    "received_at": "2026-12-10T22:02:02+06:00",
+    "type": "SIM_SWAP",
+    "customer": {
+     "id": "C-242",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 1293,
+     "last_active_days": 3,
+     "avg_monthly_out": 30000,
+     "home_geo": "Sylhet"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 3,
+    "ts": "2026-12-10T22:07:00+06:00",
+    "received_at": "2026-12-10T22:07:00+06:00",
+    "type": "SIM_SWAP",
+    "customer": {
+     "id": "C-242",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 1293,
+     "last_active_days": 3,
+     "avg_monthly_out": 30000,
+     "home_geo": "Sylhet"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "wave",
+   "tag": "wave",
+   "items": [
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 6,
+      "ts": "2026-12-10T22:24:59+06:00",
+      "received_at": "2026-12-10T22:25:00+06:00",
+      "type": "BENEFICIARY_ADD",
+      "customer": {
+       "id": "C-243",
+       "segment": "ELDERLY",
+       "age_band": "46-59",
+       "account_age_days": 3662,
+       "last_active_days": 200,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      },
+      "beneficiary": {
+       "account_id": "X-901",
+       "bank": "Eastern Bank",
+       "name": "Ben"
+      }
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 5,
+      "ts": "2026-12-10T22:09:59+06:00",
+      "received_at": "2026-12-10T22:10:02+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-241",
+       "segment": "BUSINESS",
+       "age_band": "36-45",
+       "account_age_days": 251,
+       "last_active_days": 3,
+       "avg_monthly_out": 10000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-241",
+      "amount": 10000,
+      "rail": "NPSB",
+      "device_id": "D-shared",
+      "geo": "Sylhet",
+      "counterparty": {
+       "account_id": "X-902",
+       "bank": "Eastern Bank",
+       "name": "Payee X-902",
+       "first_seen": null
+      },
+      "memo": "INVEST now"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 170000,
+      "facts": {
+       "counterparty.confirmed_fraud": false,
+       "f.dev_people_60m": 0,
+       "f.devices_60m": 0,
+       "counterparty.is_new": true
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 4,
+      "ts": "2026-12-10T22:09:00+06:00",
+      "received_at": "2026-12-10T22:09:02+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-241",
+       "segment": "BUSINESS",
+       "age_band": "36-45",
+       "account_age_days": 251,
+       "last_active_days": 3,
+       "avg_monthly_out": 10000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-241",
+      "amount": 20000,
+      "rail": "BEFTN",
+      "device_id": "D-241b",
+      "geo": "Dhaka",
+      "counterparty": {
+       "account_id": "X-901",
+       "bank": "Eastern Bank",
+       "name": "Payee X-901",
+       "first_seen": null
+      },
+      "memo": "INVEST now"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 180000,
+      "facts": {
+       "counterparty.confirmed_fraud": false,
+       "f.dev_people_60m": 0,
+       "f.devices_60m": 0,
+       "counterparty.is_new": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "op": "gap",
+   "tag": "after_drop",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 8,
+    "ts": "2026-12-10T22:25:01+06:00",
+    "received_at": "2026-12-10T22:25:03+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-241",
+     "segment": "BUSINESS",
+     "age_band": "36-45",
+     "account_age_days": 251,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "device_id": "D-241a",
+    "geo": "Khulna",
+    "success": true
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   },
+   "dups": [
+    {
+     "tag": "dup_pending",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 8,
+      "ts": "2026-12-10T22:25:01+06:00",
+      "received_at": "2026-12-10T22:25:41+06:00",
+      "type": "LOGIN",
+      "customer": {
+       "id": "C-241",
+       "segment": "BUSINESS",
+       "age_band": "36-45",
+       "account_age_days": 251,
+       "last_active_days": 3,
+       "avg_monthly_out": 10000,
+       "home_geo": "Sylhet"
+      },
+      "device_id": "D-241a",
+      "geo": "Khulna",
+      "success": true
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    },
+    {
+     "tag": "dup_done_during_gap",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 3,
+      "ts": "2026-12-10T22:07:00+06:00",
+      "received_at": "2026-12-10T22:07:25+06:00",
+      "type": "SIM_SWAP",
+      "customer": {
+       "id": "C-242",
+       "segment": "SALARIED",
+       "age_band": "36-45",
+       "account_age_days": 1293,
+       "last_active_days": 3,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      }
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    }
+   ]
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 9,
+    "ts": "2026-12-10T22:26:01+06:00",
+    "received_at": "2026-12-10T22:26:02+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-242",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 1293,
+     "last_active_days": 3,
+     "avg_monthly_out": 30000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-242",
+    "amount": 50000,
+    "rail": "INTERNAL",
+    "device_id": "D-242b",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "A-241",
+     "bank": "Byte City Bank",
+     "name": "Payee A-241",
+     "first_seen": null
+    },
+    "memo": "টাকা পাঠাও"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 70000,
+    "facts": {
+     "counterparty.confirmed_fraud": false,
+     "f.dev_people_60m": 0,
+     "f.devices_60m": 0,
+     "counterparty.is_new": true
+    }
+   }
+  },
+  {
+   "op": "wave",
+   "tag": "wave",
+   "items": [
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 17,
+      "ts": "2026-12-11T01:04:02+06:00",
+      "received_at": "2026-12-11T01:04:04+06:00",
+      "type": "MFS_CASHOUT",
+      "customer": {
+       "id": "C-243",
+       "segment": "ELDERLY",
+       "age_band": "46-59",
+       "account_age_days": 3662,
+       "last_active_days": 200,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-243",
+      "amount": 2000,
+      "agent_id": "AG-1",
+      "geo": "Rajshahi",
+      "memo": "লটারি জিতেছেন"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 123000,
+      "facts": {
+       "f.dev_people_60m": null,
+       "f.devices_60m": 0,
+       "f.senders_15m": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 22,
+      "ts": "2026-12-11T01:32:04+06:00",
+      "received_at": "2026-12-11T01:32:07+06:00",
+      "type": "CARD_TXN",
+      "customer": {
+       "id": "C-240",
+       "segment": "ELDERLY",
+       "age_band": "26-35",
+       "account_age_days": 3073,
+       "last_active_days": 0,
+       "avg_monthly_out": 0,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-240",
+      "amount": 10,
+      "card_id": "K-240",
+      "merchant": {
+       "id": "M-2",
+       "category": "GROCERY",
+       "country": "US"
+      },
+      "entry_mode": "ONLINE"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 119990,
+      "facts": {
+       "f.dev_people_60m": null,
+       "f.devices_60m": 0,
+       "f.senders_15m": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 12,
+      "ts": "2026-12-11T00:12:01+06:00",
+      "received_at": "2026-12-11T00:12:01+06:00",
+      "type": "BILL_PAY",
+      "customer": {
+       "id": "C-242",
+       "segment": "SALARIED",
+       "age_band": "36-45",
+       "account_age_days": 1293,
+       "last_active_days": 3,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-242",
+      "amount": 3000,
+      "biller_category": "ELECTRICITY"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 107001,
+      "facts": {
+       "counterparty.confirmed_fraud": null,
+       "f.dev_people_60m": null,
+       "f.devices_60m": 0,
+       "counterparty.is_new": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 21,
+      "ts": "2026-12-11T01:22:03+06:00",
+      "received_at": "2026-12-11T01:22:04+06:00",
+      "type": "CARD_TXN",
+      "customer": {
+       "id": "C-241",
+       "segment": "BUSINESS",
+       "age_band": "36-45",
+       "account_age_days": 251,
+       "last_active_days": 3,
+       "avg_monthly_out": 10000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-241",
+      "amount": 101,
+      "card_id": "K-241",
+      "merchant": {
+       "id": "M-1",
+       "category": "GROCERY",
+       "country": "SG"
+      },
+      "entry_mode": "ONLINE"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 249889,
+      "facts": {
+       "f.dev_people_60m": null,
+       "f.devices_60m": 1,
+       "f.senders_15m": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 20,
+      "ts": "2026-12-11T01:12:03+06:00",
+      "received_at": "2026-12-11T01:12:05+06:00",
+      "type": "CARD_TXN",
+      "customer": {
+       "id": "C-241",
+       "segment": "BUSINESS",
+       "age_band": "36-45",
+       "account_age_days": 251,
+       "last_active_days": 3,
+       "avg_monthly_out": 10000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-241",
+      "amount": 10,
+      "card_id": "K-241",
+      "merchant": {
+       "id": "M-1",
+       "category": "GROCERY",
+       "country": "SG"
+      },
+      "entry_mode": "ONLINE"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 249990,
+      "facts": {
+       "f.dev_people_60m": null,
+       "f.devices_60m": 1,
+       "f.senders_15m": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 13,
+      "ts": "2026-12-11T00:27:01+06:00",
+      "received_at": "2026-12-11T00:27:04+06:00",
+      "type": "LOGIN",
+      "customer": {
+       "id": "C-241",
+       "segment": "BUSINESS",
+       "age_band": "36-45",
+       "account_age_days": 251,
+       "last_active_days": 3,
+       "avg_monthly_out": 10000,
+       "home_geo": "Sylhet"
+      },
+      "device_id": "D-shared",
+      "geo": "Khulna",
+      "success": true
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 16,
+      "ts": "2026-12-11T00:34:02+06:00",
+      "received_at": "2026-12-11T00:34:05+06:00",
+      "type": "CARD_TXN",
+      "customer": {
+       "id": "C-243",
+       "segment": "ELDERLY",
+       "age_band": "46-59",
+       "account_age_days": 3662,
+       "last_active_days": 200,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-243",
+      "amount": 25000,
+      "card_id": "K-243",
+      "merchant": {
+       "id": "M-2",
+       "category": "GROCERY",
+       "country": "SG"
+      },
+      "entry_mode": "POS"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 125000,
+      "facts": {
+       "f.dev_people_60m": null,
+       "f.devices_60m": 0,
+       "f.senders_15m": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 14,
+      "ts": "2026-12-11T00:28:02+06:00",
+      "received_at": "2026-12-11T00:28:03+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-241",
+       "segment": "BUSINESS",
+       "age_band": "36-45",
+       "account_age_days": 251,
+       "last_active_days": 3,
+       "avg_monthly_out": 10000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-241",
+      "amount": 30000,
+      "rail": "INTERNAL",
+      "device_id": "D-241b",
+      "geo": "Rajshahi",
+      "counterparty": {
+       "account_id": "A-243",
+       "bank": "Byte City Bank",
+       "name": "Payee A-243",
+       "first_seen": null
+      },
+      "memo": "rent"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 190000,
+      "facts": {
+       "counterparty.confirmed_fraud": false,
+       "f.dev_people_60m": 0,
+       "f.devices_60m": 1,
+       "counterparty.is_new": true
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 11,
+      "ts": "2026-12-10T23:12:01+06:00",
+      "received_at": "2026-12-10T23:12:04+06:00",
+      "type": "MFS_CASHOUT",
+      "customer": {
+       "id": "C-242",
+       "segment": "SALARIED",
+       "age_band": "36-45",
+       "account_age_days": 1293,
+       "last_active_days": 3,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-242",
+      "amount": 9999,
+      "agent_id": "AG-1",
+      "geo": "Sylhet",
+      "memo": "Bonus টাকা"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 110001,
+      "facts": {
+       "counterparty.confirmed_fraud": null,
+       "f.dev_people_60m": null,
+       "f.devices_60m": 0,
+       "counterparty.is_new": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 15,
+      "ts": "2026-12-11T00:29:02+06:00",
+      "received_at": "2026-12-11T00:29:03+06:00",
+      "type": "RULES_UPDATE",
+      "rules": {
+       "version": "V24-2",
+       "default": {
+        "decision": "APPROVE",
+        "reason": "NONE"
+       },
+       "rules": [
+        {
+         "id": "R-devpeople",
+         "priority": 20,
+         "enabled": true,
+         "text": "If either the same device was used by 2 or more different customers for logins or transfers in the 60 minutes before this one, or the same customer logged in from at least 2 different devices in the 60 minutes before this one, hold it for the analysts as an account takeover, and keep checking the rest."
+        },
+        {
+         "id": "R-senders15",
+         "priority": 20,
+         "enabled": true,
+         "text": "Hold it for the analysts as mule activity, and keep checking the rest, when the number of different sending accounts among transfers to the same payee account in the 15 minutes before this one, counting this transfer too, is 3 or more."
+        }
+       ]
+      }
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 10,
+      "ts": "2026-12-10T23:11:01+06:00",
+      "received_at": "2026-12-10T23:11:01+06:00",
+      "type": "SALARY_CREDIT",
+      "customer": {
+       "id": "C-242",
+       "segment": "SALARIED",
+       "age_band": "36-45",
+       "account_age_days": 1293,
+       "last_active_days": 3,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-242",
+      "amount": 50000,
+      "source": "ACME Ltd"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 120000,
+      "facts": {}
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 19,
+      "ts": "2026-12-11T01:07:03+06:00",
+      "received_at": "2026-12-11T01:07:06+06:00",
+      "type": "ANALYST_VERDICT",
+      "ref_seq": 9,
+      "verdict": "FRAUD"
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-24",
+      "seq": 18,
+      "ts": "2026-12-11T01:06:02+06:00",
+      "received_at": "2026-12-11T01:06:05+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-243",
+       "segment": "ELDERLY",
+       "age_band": "46-59",
+       "account_age_days": 3662,
+       "last_active_days": 200,
+       "avg_monthly_out": 30000,
+       "home_geo": "Sylhet"
+      },
+      "account_id": "A-243",
+      "amount": 60000,
+      "rail": "INTERNAL",
+      "device_id": "D-shared",
+      "geo": "Sylhet",
+      "counterparty": {
+       "account_id": "A-241",
+       "bank": "Byte City Bank",
+       "name": "Payee A-241",
+       "first_seen": null
+      },
+      "memo": null
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 63000,
+      "facts": {
+       "f.dev_people_60m": 1,
+       "f.devices_60m": 0,
+       "f.senders_15m": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 23,
+    "ts": "2026-12-11T01:33:05+06:00",
+    "received_at": "2026-12-11T01:33:08+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-242",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 1293,
+     "last_active_days": 3,
+     "avg_monthly_out": 30000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-242",
+    "amount": 20000,
+    "rail": "RTGS",
+    "device_id": "D-242b",
+    "geo": "Sylhet",
+    "counterparty": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Payee X-903",
+     "first_seen": "2026-12-08"
+    },
+    "memo": "Bonus টাকা"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 87001,
+    "facts": {
+     "f.dev_people_60m": 0,
+     "f.devices_60m": 0,
+     "f.senders_15m": 1
+    }
+   }
+  },
+  {
+   "op": "late",
+   "tag": "late_copy",
+   "after_gap": 4,
+   "event": {
+    "session_id": "VER-24",
+    "seq": 7,
+    "ts": "2026-12-10T22:25:00+06:00",
+    "received_at": "2026-12-10T22:25:02+06:00",
+    "type": "SALARY_CREDIT",
+    "customer": {
+     "id": "C-243",
+     "segment": "ELDERLY",
+     "age_band": "46-59",
+     "account_age_days": 3662,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-243",
+    "amount": 50000,
+    "source": "ACME Ltd"
+   },
+   "status": 409,
+   "body": {
+    "error": "STALE_SEQ"
+   }
+  },
+  {
+   "op": "send",
+   "tag": "dup_done_after_update",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 14,
+    "ts": "2026-12-11T00:28:02+06:00",
+    "received_at": "2026-12-11T00:28:36+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-241",
+     "segment": "BUSINESS",
+     "age_band": "36-45",
+     "account_age_days": 251,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-241",
+    "amount": 30000,
+    "rail": "INTERNAL",
+    "device_id": "D-241b",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "A-243",
+     "bank": "Byte City Bank",
+     "name": "Payee A-243",
+     "first_seen": null
+    },
+    "memo": "rent"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 190000,
+    "facts": {
+     "counterparty.confirmed_fraud": false,
+     "f.dev_people_60m": 0,
+     "f.devices_60m": 1,
+     "counterparty.is_new": true
+    }
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-24",
+    "seq": 24,
+    "ts": "2026-12-11T01:58:05+06:00",
+    "received_at": "2026-12-11T01:58:07+06:00",
+    "type": "SESSION_END"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}

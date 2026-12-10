@@ -1,0 +1,1122 @@
+{
+ "night": "VER-23",
+ "drops": [
+  16
+ ],
+ "rule_keys": {
+  "R-cardmax30": "cardmax30",
+  "R-smallcard": "smallcard",
+  "R-memomissing": "memomissing",
+  "R-failthenlogin": "failthenlogin",
+  "R-bills20": "bills20",
+  "R-riskscore_undef": "riskscore_undef"
+ },
+ "steps": [
+  {
+   "op": "send",
+   "tag": "start",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:45:00+06:00",
+    "received_at": "2026-12-10T22:45:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:45:00+06:00",
+     "night_end": "2026-12-11T04:45:00+06:00",
+     "hold_capacity_per_hour": 1,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-230",
+       "customer_id": "C-230",
+       "balance": 200000
+      },
+      {
+       "account_id": "A-231",
+       "customer_id": "C-231",
+       "balance": 20000
+      },
+      {
+       "account_id": "A-232",
+       "customer_id": "C-232",
+       "balance": 60000
+      }
+     ],
+     "rules": {
+      "version": "V23-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-cardmax30",
+        "priority": 20,
+        "enabled": true,
+        "text": "Hold it for the analysts as card testing if the largest amount among the earlier card payments of the same card in the 30 minutes before this one, not counting this payment, is 100 or less, and this payment's amount is 5000 or more. Keep checking the rest."
+       },
+       {
+        "id": "R-smallcard",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the same card made 2 or more card payments of 100 Taka or less in the 10 minutes before this one, and the amount is more than 5000, decline it as card testing, freeze the account, and don't check any further rules."
+       },
+       {
+        "id": "R-memomissing",
+        "priority": 30,
+        "enabled": true,
+        "text": "If the memo is missing or null and it's a transfer to a payee they have never paid before, hold it for the analysts as a social engineering scam and keep checking the rest."
+       },
+       {
+        "id": "R-failthenlogin",
+        "priority": 10,
+        "enabled": false,
+        "text": "If the customer's latest failed login was 10 minutes ago or less and their latest successful login was more than 30 minutes ago, decline it as an account takeover and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 2,
+    "ts": "2026-12-10T22:55:01+06:00",
+    "received_at": "2026-12-10T22:55:02+06:00",
+    "type": "BENEFICIARY_ADD",
+    "customer": {
+     "id": "C-231",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1693,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "beneficiary": {
+     "account_id": "X-902",
+     "bank": "Eastern Bank",
+     "name": "Ben"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 3,
+    "ts": "2026-12-10T22:56:01+06:00",
+    "received_at": "2026-12-10T22:56:03+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-231",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1693,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-231",
+    "amount": 1500,
+    "biller_category": "ELECTRICITY"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 18500,
+    "facts": {
+     "f.card_max_30m": null,
+     "f.small_card_10m": null,
+     "counterparty.is_new": null
+    }
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 4,
+    "ts": "2026-12-10T23:41:01+06:00",
+    "received_at": "2026-12-10T23:41:02+06:00",
+    "type": "BENEFICIARY_ADD",
+    "customer": {
+     "id": "C-231",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1693,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "beneficiary": {
+     "account_id": "X-902",
+     "bank": "Eastern Bank",
+     "name": "Ben"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 5,
+    "ts": "2026-12-11T00:11:02+06:00",
+    "received_at": "2026-12-11T00:11:05+06:00",
+    "type": "SIM_SWAP",
+    "customer": {
+     "id": "C-231",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1693,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 6,
+    "ts": "2026-12-11T00:36:02+06:00",
+    "received_at": "2026-12-11T00:36:02+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-230",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "46-59",
+     "account_age_days": 2354,
+     "last_active_days": 0,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-230",
+    "amount": 500,
+    "rail": "RTGS",
+    "device_id": "D-230b",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Payee X-903",
+     "first_seen": null
+    },
+    "memo": "Taka pathao URGENT"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 199500,
+    "facts": {
+     "f.card_max_30m": null,
+     "f.small_card_10m": null,
+     "counterparty.is_new": true
+    }
+   }
+  },
+  {
+   "op": "wave",
+   "tag": "wave",
+   "items": [
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 11,
+      "ts": "2026-12-11T02:01:04+06:00",
+      "received_at": "2026-12-11T02:01:05+06:00",
+      "type": "CARD_TXN",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-230",
+      "amount": 99,
+      "card_id": "K-230",
+      "merchant": {
+       "id": "M-1",
+       "category": "GROCERY",
+       "country": "US"
+      },
+      "entry_mode": "POS"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 189401,
+      "facts": {
+       "f.card_max_30m": null,
+       "f.small_card_10m": 0,
+       "counterparty.is_new": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 15,
+      "ts": "2026-12-11T02:05:34+06:00",
+      "received_at": "2026-12-11T02:05:36+06:00",
+      "type": "CARD_TXN",
+      "customer": {
+       "id": "C-231",
+       "segment": "BUSINESS",
+       "age_band": "60+",
+       "account_age_days": 1693,
+       "last_active_days": 365,
+       "avg_monthly_out": 30000,
+       "home_geo": "Dhaka"
+      },
+      "account_id": "A-231",
+      "amount": 25000,
+      "card_id": "K-231",
+      "merchant": {
+       "id": "M-1",
+       "category": "GROCERY",
+       "country": "BD"
+      },
+      "entry_mode": "POS"
+     },
+     "status": 200,
+     "body": {
+      "decision": "DECLINE",
+      "reason_codes": [
+       "INSUFFICIENT_FUNDS"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 16500,
+      "facts": {}
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 10,
+      "ts": "2026-12-11T02:01:03+06:00",
+      "received_at": "2026-12-11T02:01:05+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-230",
+      "amount": 10000,
+      "rail": "BEFTN",
+      "device_id": "D-shared",
+      "geo": "Khulna",
+      "counterparty": {
+       "account_id": "X-901",
+       "bank": "Eastern Bank",
+       "name": "Payee X-901",
+       "first_seen": "2026-12-10"
+      },
+      "memo": "INVEST now"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 189500,
+      "facts": {
+       "f.card_max_30m": null,
+       "f.small_card_10m": null,
+       "counterparty.is_new": false
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 9,
+      "ts": "2026-12-11T01:56:02+06:00",
+      "received_at": "2026-12-11T01:56:02+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-232",
+       "segment": "BUSINESS",
+       "age_band": "26-35",
+       "account_age_days": 1909,
+       "last_active_days": 3,
+       "avg_monthly_out": 5000,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-232",
+      "amount": 500,
+      "rail": "NPSB",
+      "device_id": "D-shared",
+      "geo": "Sylhet",
+      "counterparty": {
+       "account_id": "X-901",
+       "bank": "Eastern Bank",
+       "name": "Payee X-901",
+       "first_seen": "2026-12-10"
+      },
+      "memo": "টাকা পাঠাও"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 59500,
+      "facts": {
+       "f.card_max_30m": null,
+       "f.small_card_10m": null,
+       "counterparty.is_new": false
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 14,
+      "ts": "2026-12-11T02:05:04+06:00",
+      "received_at": "2026-12-11T02:05:04+06:00",
+      "type": "MFS_CASHOUT",
+      "customer": {
+       "id": "C-231",
+       "segment": "BUSINESS",
+       "age_band": "60+",
+       "account_age_days": 1693,
+       "last_active_days": 365,
+       "avg_monthly_out": 30000,
+       "home_geo": "Dhaka"
+      },
+      "account_id": "A-231",
+      "amount": 2000,
+      "agent_id": "AG-1",
+      "geo": "Dhaka",
+      "memo": "bazar"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 16500,
+      "facts": {
+       "f.card_max_30m": null,
+       "f.small_card_10m": null,
+       "counterparty.is_new": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 12,
+      "ts": "2026-12-11T02:01:34+06:00",
+      "received_at": "2026-12-11T02:01:35+06:00",
+      "type": "MFS_CASHOUT",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-230",
+      "amount": 2000,
+      "agent_id": "AG-1",
+      "geo": "Rajshahi",
+      "memo": "INVEST now"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 187401,
+      "facts": {
+       "f.card_max_30m": null,
+       "f.small_card_10m": null,
+       "counterparty.is_new": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 8,
+      "ts": "2026-12-11T01:26:02+06:00",
+      "received_at": "2026-12-11T01:26:03+06:00",
+      "type": "SIM_SWAP",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      }
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 13,
+      "ts": "2026-12-11T02:04:34+06:00",
+      "received_at": "2026-12-11T02:04:34+06:00",
+      "type": "PASSWORD_RESET",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      },
+      "device_id": "D-230a",
+      "method": "CALL_CENTER"
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 7,
+      "ts": "2026-12-11T00:41:02+06:00",
+      "received_at": "2026-12-11T00:41:03+06:00",
+      "type": "LOGIN",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      },
+      "device_id": "D-230b",
+      "geo": "Rajshahi",
+      "success": false
+     },
+     "status": 200,
+     "body": {
+      "decision": "ACK",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": []
+     }
+    }
+   ]
+  },
+  {
+   "op": "gap",
+   "tag": "after_drop",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 17,
+    "ts": "2026-12-11T02:06:34+06:00",
+    "received_at": "2026-12-11T02:06:37+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-231",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1693,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-231",
+    "amount": 90000,
+    "rail": "INTERNAL",
+    "device_id": "D-231a",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "A-230",
+     "bank": "Byte City Bank",
+     "name": "Payee A-230",
+     "first_seen": null
+    },
+    "memo": "invest bonus"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 16500,
+    "facts": {}
+   },
+   "dups": [
+    {
+     "tag": "dup_pending",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 17,
+      "ts": "2026-12-11T02:06:34+06:00",
+      "received_at": "2026-12-11T02:07:14+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-231",
+       "segment": "BUSINESS",
+       "age_band": "60+",
+       "account_age_days": 1693,
+       "last_active_days": 365,
+       "avg_monthly_out": 30000,
+       "home_geo": "Dhaka"
+      },
+      "account_id": "A-231",
+      "amount": 90000,
+      "rail": "INTERNAL",
+      "device_id": "D-231a",
+      "geo": "Dhaka",
+      "counterparty": {
+       "account_id": "A-230",
+       "bank": "Byte City Bank",
+       "name": "Payee A-230",
+       "first_seen": null
+      },
+      "memo": "invest bonus"
+     },
+     "status": 200,
+     "body": {
+      "decision": "DECLINE",
+      "reason_codes": [
+       "INSUFFICIENT_FUNDS"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 16500,
+      "facts": {}
+     }
+    },
+    {
+     "tag": "dup_done_during_gap",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 6,
+      "ts": "2026-12-11T00:36:02+06:00",
+      "received_at": "2026-12-11T00:36:28+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-230",
+      "amount": 500,
+      "rail": "RTGS",
+      "device_id": "D-230b",
+      "geo": "Rajshahi",
+      "counterparty": {
+       "account_id": "X-903",
+       "bank": "Eastern Bank",
+       "name": "Payee X-903",
+       "first_seen": null
+      },
+      "memo": "Taka pathao URGENT"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 199500,
+      "facts": {
+       "f.card_max_30m": null,
+       "f.small_card_10m": null,
+       "counterparty.is_new": true
+      }
+     }
+    },
+    {
+     "tag": "mismatch_pending",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 17,
+      "ts": "2026-12-11T02:06:34+06:00",
+      "received_at": "2026-12-11T02:06:37+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-231",
+       "segment": "BUSINESS",
+       "age_band": "60+",
+       "account_age_days": 1693,
+       "last_active_days": 365,
+       "avg_monthly_out": 30000,
+       "home_geo": "Dhaka"
+      },
+      "account_id": "A-231",
+      "amount": 90001,
+      "rail": "INTERNAL",
+      "device_id": "D-231a",
+      "geo": "Dhaka",
+      "counterparty": {
+       "account_id": "A-230",
+       "bank": "Byte City Bank",
+       "name": "Payee A-230",
+       "first_seen": null
+      },
+      "memo": "invest bonus"
+     },
+     "status": 409,
+     "body": {
+      "error": "PAYLOAD_MISMATCH"
+     }
+    }
+   ]
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 18,
+    "ts": "2026-12-11T02:11:34+06:00",
+    "received_at": "2026-12-11T02:11:37+06:00",
+    "type": "RULES_UPDATE",
+    "rules": {
+     "version": "V23-2",
+     "default": {
+      "decision": "APPROVE",
+      "reason": "NONE"
+     },
+     "rules": [
+      {
+       "id": "R-failthenlogin",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the customer's latest failed login was 10 minutes ago or less and their latest successful login was more than 30 minutes ago, decline it as an account takeover and keep checking the rest."
+      },
+      {
+       "id": "R-bills20",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the same account already made 2 or more bill payments in the 20 minutes before this one, hold it for the analysts as an account takeover, and keep checking the rest."
+      },
+      {
+       "id": "R-riskscore_undef",
+       "priority": 30,
+       "enabled": true,
+       "text": "Decline it as a social engineering scam when the customer's risk score is 80 or more, and don't check any further rules."
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 19,
+    "ts": "2026-12-11T02:21:35+06:00",
+    "received_at": "2026-12-11T02:21:36+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-230",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "46-59",
+     "account_age_days": 2354,
+     "last_active_days": 0,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-230",
+    "amount": 101,
+    "card_id": "K-230",
+    "merchant": {
+     "id": "M-2",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "ONLINE"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 187300,
+    "facts": {
+     "f.bills_20m": 0,
+     "f.mins_since_fail": 100,
+     "f.mins_since_login": null
+    }
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 20,
+    "ts": "2026-12-11T02:22:05+06:00",
+    "received_at": "2026-12-11T02:22:06+06:00",
+    "type": "MFS_CASHOUT",
+    "customer": {
+     "id": "C-230",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "46-59",
+     "account_age_days": 2354,
+     "last_active_days": 0,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-230",
+    "amount": 15000,
+    "agent_id": "AG-1",
+    "geo": "Sylhet",
+    "memo": "invest bonus"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 172300,
+    "facts": {
+     "f.bills_20m": 0,
+     "f.mins_since_fail": 101,
+     "f.mins_since_login": null
+    }
+   }
+  },
+  {
+   "op": "wave",
+   "tag": "wave",
+   "items": [
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 21,
+      "ts": "2026-12-11T02:27:05+06:00",
+      "received_at": "2026-12-11T02:27:05+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-230",
+       "segment": "EXPAT_FAMILY",
+       "age_band": "46-59",
+       "account_age_days": 2354,
+       "last_active_days": 0,
+       "avg_monthly_out": 30000,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-230",
+      "amount": 15000,
+      "rail": "INTERNAL",
+      "device_id": "D-shared",
+      "geo": "Rajshahi",
+      "counterparty": {
+       "account_id": "A-232",
+       "bank": "Byte City Bank",
+       "name": "Payee A-232",
+       "first_seen": null
+      }
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 157300,
+      "facts": {
+       "f.bills_20m": 0,
+       "f.mins_since_fail": 106,
+       "f.mins_since_login": null
+      }
+     }
+    },
+    {
+     "tag": "wave",
+     "event": {
+      "session_id": "VER-23",
+      "seq": 22,
+      "ts": "2026-12-11T02:28:05+06:00",
+      "received_at": "2026-12-11T02:28:08+06:00",
+      "type": "TRANSFER",
+      "customer": {
+       "id": "C-232",
+       "segment": "BUSINESS",
+       "age_band": "26-35",
+       "account_age_days": 1909,
+       "last_active_days": 3,
+       "avg_monthly_out": 5000,
+       "home_geo": "Rajshahi"
+      },
+      "account_id": "A-232",
+      "amount": 5000,
+      "rail": "RTGS",
+      "device_id": "D-shared",
+      "geo": "Rajshahi",
+      "counterparty": {
+       "account_id": "X-901",
+       "bank": "Eastern Bank",
+       "name": "Payee X-901",
+       "first_seen": "2026-12-10"
+      },
+      "memo": "INVEST now"
+     },
+     "status": 200,
+     "body": {
+      "decision": "APPROVE",
+      "reason_codes": [
+       "NONE"
+      ],
+      "matched_rules": [],
+      "actions": [],
+      "balance_after": 69500,
+      "facts": {
+       "f.bills_20m": 0,
+       "f.mins_since_fail": null,
+       "f.mins_since_login": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "op": "late",
+   "tag": "late_copy",
+   "after_gap": 7,
+   "event": {
+    "session_id": "VER-23",
+    "seq": 16,
+    "ts": "2026-12-11T02:06:33+06:00",
+    "received_at": "2026-12-11T02:06:33+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-231",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1693,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-231",
+    "amount": 800,
+    "biller_category": "ELECTRICITY"
+   },
+   "status": 409,
+   "body": {
+    "error": "STALE_SEQ"
+   }
+  },
+  {
+   "op": "send",
+   "tag": "invalid_MISSING_FIELD",
+   "status": 400,
+   "body": {
+    "error": "MISSING_FIELD"
+   },
+   "event": {
+    "session_id": "VER-23",
+    "seq": 23,
+    "received_at": "2026-12-11T02:30:06+06:00",
+    "type": "SESSION_END"
+   }
+  },
+  {
+   "op": "send",
+   "tag": "dup_done_after_update",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 17,
+    "ts": "2026-12-11T02:06:34+06:00",
+    "received_at": "2026-12-11T02:06:45+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-231",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1693,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-231",
+    "amount": 90000,
+    "rail": "INTERNAL",
+    "device_id": "D-231a",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "A-230",
+     "bank": "Byte City Bank",
+     "name": "Payee A-230",
+     "first_seen": null
+    },
+    "memo": "invest bonus"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 16500,
+    "facts": {}
+   }
+  },
+  {
+   "op": "send",
+   "tag": "inorder",
+   "event": {
+    "session_id": "VER-23",
+    "seq": 23,
+    "ts": "2026-12-11T02:30:05+06:00",
+    "received_at": "2026-12-11T02:30:06+06:00",
+    "type": "SESSION_END"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}
