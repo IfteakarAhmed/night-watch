@@ -1,0 +1,974 @@
+{
+ "night": "VER-26",
+ "rule_keys": {
+  "R-outcntgrp": "outcntgrp",
+  "R-cashmax45": "cashmax45",
+  "R-out10": "out10",
+  "R-lastoutmemo": "lastoutmemo",
+  "R-failed15_undef": "failed15_undef",
+  "R-cpgrp": "cpgrp",
+  "R-railneq": "railneq"
+ },
+ "compiled": {
+  "R-outcntgrp": {
+   "when": {
+    "any": [
+     {
+      "fact": "f.out_count_15m",
+      "op": "gte",
+      "value": 3
+     },
+     {
+      "fact": "f.out_count_20m",
+      "op": "gte",
+      "value": 4
+     },
+     {
+      "fact": "f.out_count_25m",
+      "op": "gte",
+      "value": 4
+     },
+     {
+      "fact": "f.out_count_30m",
+      "op": "gte",
+      "value": 5
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "MULE_ACTIVITY",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-cashmax45": {
+   "when": {
+    "all": [
+     {
+      "fact": "f.cash_max_45m",
+      "op": "gte",
+      "value": 10000
+     },
+     {
+      "fact": "txn.geo_is_home",
+      "op": "eq",
+      "value": false
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "SOCIAL_ENGINEERING_SCAM",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-out10": {
+   "when": {
+    "fact": "f.out_count_10m",
+    "op": "gte",
+    "value": 2
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "MULE_ACTIVITY",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-lastoutmemo": {
+   "when": {
+    "all": [
+     {
+      "fact": "f.last_out_memo",
+      "op": "is_missing",
+      "value": null
+     },
+     {
+      "fact": "event.memo",
+      "op": "contains_any",
+      "value": [
+       "taka pathao",
+       "URGENT",
+       "টাকা"
+      ]
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "SOCIAL_ENGINEERING_SCAM",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-failed15_undef": {
+   "when": {
+    "fact": "f.failed_logins_15m",
+    "op": "gte",
+    "value": 2
+   },
+   "then": {
+    "decision": "DECLINE",
+    "reason": "ACCOUNT_TAKEOVER",
+    "freeze": false
+   },
+   "stop": true
+  },
+  "R-cpgrp": {
+   "when": {
+    "any": [
+     {
+      "fact": "f.senders_to_cp_60m",
+      "op": "gte",
+      "value": 3
+     },
+     {
+      "fact": "f.cp_senders_30m",
+      "op": "gte",
+      "value": 2
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "MULE_ACTIVITY",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-railneq": {
+   "when": {
+    "all": [
+     {
+      "fact": "event.rail",
+      "op": "neq",
+      "value": "INTERNAL"
+     },
+     {
+      "fact": "event.amount",
+      "op": "gt",
+      "value": 50000
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "NONE",
+    "freeze": false
+   },
+   "stop": false
+  }
+ },
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T23:30:00+06:00",
+    "received_at": "2026-12-10T23:30:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T23:30:00+06:00",
+     "night_end": "2026-12-11T05:30:00+06:00",
+     "hold_capacity_per_hour": 5,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-260",
+       "customer_id": "C-260",
+       "balance": 20000
+      },
+      {
+       "account_id": "A-261",
+       "customer_id": "C-261",
+       "balance": 60000
+      },
+      {
+       "account_id": "A-262",
+       "customer_id": "C-262",
+       "balance": 120000
+      },
+      {
+       "account_id": "A-263",
+       "customer_id": "C-263",
+       "balance": 20000
+      }
+     ],
+     "rules": {
+      "version": "V26-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-outcntgrp",
+        "priority": 20,
+        "enabled": true,
+        "text": "Hold it for the analysts as mule activity and keep checking the rest if any one of these is true: the same account made 3 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 15 minutes before this one; the same account made 4 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 20 minutes before this one; the same account made 4 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 25 minutes before this one; the same account made 5 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 30 minutes before this one."
+       },
+       {
+        "id": "R-cashmax45",
+        "priority": 30,
+        "enabled": true,
+        "text": "If the largest MFS cash-out from the same account in the 45 minutes before this one is 10000 Taka or more, and whether this was made in the customer's home city or district is false, hold it for the analysts as a social engineering scam, and keep checking the rest."
+       },
+       {
+        "id": "R-out10",
+        "priority": 30,
+        "enabled": true,
+        "text": "If the number of outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from the same account in the 10 minutes before this one is 2 or more, hold it for the analysts as mule activity, and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 2,
+    "ts": "2026-12-10T23:31:00+06:00",
+    "received_at": "2026-12-10T23:31:00+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-263",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 79,
+     "last_active_days": 0,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-263",
+    "amount": 100,
+    "card_id": "K-263",
+    "merchant": {
+     "id": "M-2",
+     "category": "GROCERY",
+     "country": "US"
+    },
+    "entry_mode": "POS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 19900,
+    "facts": {
+     "f.out_count_15m": 0,
+     "f.out_count_20m": 0,
+     "f.out_count_25m": 0,
+     "f.out_count_30m": 0,
+     "f.cash_max_45m": null,
+     "txn.geo_is_home": null,
+     "f.out_count_10m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 3,
+    "ts": "2026-12-11T00:16:00+06:00",
+    "received_at": "2026-12-11T00:16:02+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-263",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 79,
+     "last_active_days": 0,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-263",
+    "amount": 50,
+    "card_id": "K-263",
+    "merchant": {
+     "id": "M-1",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "ONLINE"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 19850,
+    "facts": {
+     "f.out_count_15m": 0,
+     "f.out_count_20m": 0,
+     "f.out_count_25m": 0,
+     "f.out_count_30m": 0,
+     "f.cash_max_45m": null,
+     "txn.geo_is_home": null,
+     "f.out_count_10m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 4,
+    "ts": "2026-12-11T01:16:00+06:00",
+    "received_at": "2026-12-11T01:16:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-263",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 79,
+     "last_active_days": 0,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-263",
+    "amount": 20000,
+    "rail": "INTERNAL",
+    "device_id": "D-shared",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "A-262",
+     "bank": "Byte City Bank",
+     "name": "Payee A-262",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "Taka pathao URGENT"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 19850,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 5,
+    "ts": "2026-12-11T01:18:00+06:00",
+    "received_at": "2026-12-11T01:18:01+06:00",
+    "type": "PASSWORD_RESET",
+    "customer": {
+     "id": "C-263",
+     "segment": "SALARIED",
+     "age_band": "36-45",
+     "account_age_days": 79,
+     "last_active_days": 0,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "device_id": "D-263a",
+    "method": "CALL_CENTER"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 6,
+    "ts": "2026-12-11T01:21:00+06:00",
+    "received_at": "2026-12-11T01:21:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-262",
+     "segment": "SALARIED",
+     "age_band": "46-59",
+     "account_age_days": 2478,
+     "last_active_days": 1,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-262",
+    "amount": 90000,
+    "rail": "BEFTN",
+    "device_id": "D-262a",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "X-901",
+     "bank": "Eastern Bank",
+     "name": "Payee X-901",
+     "first_seen": null
+    },
+    "memo": "invest bonus"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 30000,
+    "facts": {
+     "f.out_count_15m": 0,
+     "f.out_count_20m": 0,
+     "f.out_count_25m": 0,
+     "f.out_count_30m": 0,
+     "f.cash_max_45m": null,
+     "txn.geo_is_home": false,
+     "f.out_count_10m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 7,
+    "ts": "2026-12-11T01:51:00+06:00",
+    "received_at": "2026-12-11T01:51:03+06:00",
+    "type": "ANALYST_VERDICT",
+    "ref_seq": 1,
+    "verdict": "FRAUD"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 8,
+    "ts": "2026-12-11T02:21:00+06:00",
+    "received_at": "2026-12-11T02:21:01+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-262",
+     "segment": "SALARIED",
+     "age_band": "46-59",
+     "account_age_days": 2478,
+     "last_active_days": 1,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-262",
+    "amount": 800,
+    "biller_category": "ELECTRICITY"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 29200,
+    "facts": {
+     "f.out_count_15m": 0,
+     "f.out_count_20m": 0,
+     "f.out_count_25m": 0,
+     "f.out_count_30m": 0,
+     "f.cash_max_45m": null,
+     "txn.geo_is_home": null,
+     "f.out_count_10m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 9,
+    "ts": "2026-12-11T02:23:00+06:00",
+    "received_at": "2026-12-11T02:23:01+06:00",
+    "type": "MFS_CASHOUT",
+    "customer": {
+     "id": "C-262",
+     "segment": "SALARIED",
+     "age_band": "46-59",
+     "account_age_days": 2478,
+     "last_active_days": 1,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-262",
+    "amount": 15000,
+    "agent_id": "AG-2",
+    "geo": "Dhaka",
+    "memo": ""
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 14200,
+    "facts": {
+     "f.out_count_15m": 1,
+     "f.out_count_20m": 1,
+     "f.out_count_25m": 1,
+     "f.out_count_30m": 1,
+     "f.cash_max_45m": null,
+     "txn.geo_is_home": true,
+     "f.out_count_10m": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 10,
+    "ts": "2026-12-11T02:28:00+06:00",
+    "received_at": "2026-12-11T02:28:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-262",
+     "segment": "SALARIED",
+     "age_band": "46-59",
+     "account_age_days": 2478,
+     "last_active_days": 1,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-262",
+    "amount": 50000,
+    "rail": "INTERNAL",
+    "device_id": "D-262a",
+    "geo": "Khulna",
+    "counterparty": {
+     "account_id": "A-260",
+     "bank": "Byte City Bank",
+     "name": "Payee A-260",
+     "first_seen": "2026-12-08"
+    },
+    "memo": "Bonus টাকা"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 14200,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 11,
+    "ts": "2026-12-11T02:53:00+06:00",
+    "received_at": "2026-12-11T02:53:00+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-262",
+     "segment": "SALARIED",
+     "age_band": "46-59",
+     "account_age_days": 2478,
+     "last_active_days": 1,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-262",
+    "amount": 10,
+    "card_id": "K-262",
+    "merchant": {
+     "id": "M-1",
+     "category": "GROCERY",
+     "country": "US"
+    },
+    "entry_mode": "ONLINE"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 14190,
+    "facts": {
+     "f.out_count_15m": 0,
+     "f.out_count_20m": 0,
+     "f.out_count_25m": 1,
+     "f.out_count_30m": 2,
+     "f.cash_max_45m": 15000,
+     "txn.geo_is_home": null,
+     "f.out_count_10m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 12,
+    "ts": "2026-12-11T02:54:00+06:00",
+    "received_at": "2026-12-11T02:54:02+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-260",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 3526,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-260",
+    "amount": 100,
+    "card_id": "K-260",
+    "merchant": {
+     "id": "M-2",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "POS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 19900,
+    "facts": {
+     "f.out_count_15m": 0,
+     "f.out_count_20m": 0,
+     "f.out_count_25m": 0,
+     "f.out_count_30m": 0,
+     "f.cash_max_45m": null,
+     "txn.geo_is_home": null,
+     "f.out_count_10m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 13,
+    "ts": "2026-12-11T03:09:00+06:00",
+    "received_at": "2026-12-11T03:09:00+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-261",
+     "segment": "BUSINESS",
+     "age_band": "36-45",
+     "account_age_days": 1557,
+     "last_active_days": 0,
+     "avg_monthly_out": 60000,
+     "home_geo": "Khulna"
+    },
+    "device_id": "D-261b",
+    "geo": "Rajshahi",
+    "success": false
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 14,
+    "ts": "2026-12-11T03:11:00+06:00",
+    "received_at": "2026-12-11T03:11:03+06:00",
+    "type": "RULES_UPDATE",
+    "rules": {
+     "version": "V26-2",
+     "default": {
+      "decision": "HOLD",
+      "reason": "NONE"
+     },
+     "rules": [
+      {
+       "id": "R-lastoutmemo",
+       "priority": 30,
+       "enabled": true,
+       "text": "Hold it for the analysts as a social engineering scam and keep checking the rest when both the memo of the same account's latest earlier transfer or MFS cash-out is missing or null, and this event's memo contains any of these, ignoring case: \"taka pathao\", \"URGENT\", \"টাকা\"."
+      },
+      {
+       "id": "R-failed15_undef",
+       "priority": 10,
+       "enabled": true,
+       "text": "If the customer failed to log in 2 or more times in the 15 minutes before this one, decline it as an account takeover and don't check any further rules."
+      },
+      {
+       "id": "R-cpgrp",
+       "priority": 20,
+       "enabled": true,
+       "text": "Hold it for the analysts as mule activity and keep checking the rest when either the number of different accounts that sent transfers to the same payee account in the 60 minutes before this one, counting this transfer too, is 3 or more, or the number of different accounts that sent transfers to the same payee account in the 30 minutes before this one, counting this transfer too, is 2 or more."
+      },
+      {
+       "id": "R-railneq",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the transfer rail is something other than INTERNAL and the amount is more than 50000 Taka, hold it for the analysts with no fraud reason, and keep checking the rest."
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 15,
+    "ts": "2026-12-11T03:11:59+06:00",
+    "received_at": "2026-12-11T03:12:02+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-260",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 3526,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-260",
+    "amount": 500,
+    "card_id": "K-260",
+    "merchant": {
+     "id": "M-2",
+     "category": "GROCERY",
+     "country": "SG"
+    },
+    "entry_mode": "POS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 19400,
+    "facts": {
+     "f.senders_to_cp_60m": null,
+     "f.cp_senders_30m": null,
+     "f.last_out_memo": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 16,
+    "ts": "2026-12-11T03:13:00+06:00",
+    "received_at": "2026-12-11T03:13:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-260",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 3526,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-260",
+    "amount": 30000,
+    "rail": "NPSB",
+    "device_id": "D-260b",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Payee X-903",
+     "first_seen": null
+    },
+    "memo": "Taka pathao URGENT"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 19400,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 17,
+    "ts": "2026-12-11T03:43:00+06:00",
+    "received_at": "2026-12-11T03:43:02+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-260",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 3526,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-260",
+    "amount": 800,
+    "biller_category": "GAS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 18600,
+    "facts": {
+     "f.senders_to_cp_60m": null,
+     "f.cp_senders_30m": null,
+     "f.last_out_memo": "Taka pathao URGENT"
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 18,
+    "ts": "2026-12-11T04:13:01+06:00",
+    "received_at": "2026-12-11T04:13:03+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-260",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 3526,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-260",
+    "amount": 90000,
+    "rail": "NPSB",
+    "device_id": "D-shared",
+    "geo": "Sylhet",
+    "counterparty": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Payee X-903",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "INVEST now"
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 18600,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 19,
+    "ts": "2026-12-11T04:18:01+06:00",
+    "received_at": "2026-12-11T04:18:04+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-262",
+     "segment": "SALARIED",
+     "age_band": "46-59",
+     "account_age_days": 2478,
+     "last_active_days": 1,
+     "avg_monthly_out": 60000,
+     "home_geo": "Dhaka"
+    },
+    "device_id": "D-262a",
+    "geo": "Rajshahi",
+    "success": true
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-26",
+    "seq": 20,
+    "ts": "2026-12-11T04:33:01+06:00",
+    "received_at": "2026-12-11T04:33:01+06:00",
+    "type": "SESSION_END"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}

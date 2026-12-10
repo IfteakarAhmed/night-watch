@@ -1,0 +1,656 @@
+{
+ "night": "VER-36",
+ "rule_keys": {
+  "R-failed45": "failed45",
+  "R-cardcnt5": "cardcnt5",
+  "R-firstseen": "firstseen",
+  "R-failedgrp": "failedgrp",
+  "R-suminc30": "suminc30"
+ },
+ "compiled": {
+  "R-failed45": {
+   "when": {
+    "fact": "f.failed_logins_45m",
+    "op": "gte",
+    "value": 2
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "ACCOUNT_TAKEOVER",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-cardcnt5": {
+   "when": {
+    "fact": "f.card_cnt_5m",
+    "op": "gte",
+    "value": 3
+   },
+   "then": {
+    "decision": "DECLINE",
+    "reason": "CARD_TESTING",
+    "freeze": false
+   },
+   "stop": true
+  },
+  "R-firstseen": {
+   "when": {
+    "all": [
+     {
+      "fact": "counterparty.first_seen_days",
+      "op": "lte",
+      "value": 2
+     },
+     {
+      "fact": "account.balance",
+      "op": "lt",
+      "value": 30000
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "SOCIAL_ENGINEERING_SCAM",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-failedgrp": {
+   "when": {
+    "any": [
+     {
+      "fact": "f.failed_logins_20m",
+      "op": "gte",
+      "value": 3
+     },
+     {
+      "fact": "f.failed_logins_30m",
+      "op": "gte",
+      "value": 3
+     },
+     {
+      "fact": "f.failed_logins_60m",
+      "op": "gte",
+      "value": 4
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "ACCOUNT_TAKEOVER",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-suminc30": {
+   "when": {
+    "fact": "f.out_sum_30m_inc",
+    "op": "gt",
+    "value": 60000
+   },
+   "then": {
+    "decision": "DECLINE",
+    "reason": "ACCOUNT_TAKEOVER",
+    "freeze": false
+   },
+   "stop": true
+  }
+ },
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T23:30:00+06:00",
+    "received_at": "2026-12-10T23:30:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T23:30:00+06:00",
+     "night_end": "2026-12-11T05:30:00+06:00",
+     "hold_capacity_per_hour": 3,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-360",
+       "customer_id": "C-360",
+       "balance": 60000
+      },
+      {
+       "account_id": "A-361",
+       "customer_id": "C-361",
+       "balance": 200000
+      },
+      {
+       "account_id": "A-362",
+       "customer_id": "C-362",
+       "balance": 120000
+      }
+     ],
+     "rules": {
+      "version": "V36-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-failed45",
+        "priority": 20,
+        "enabled": true,
+        "text": "Hold it for the analysts as an account takeover when the customer has failed to log in 2 or more times in the 45 minutes before this event, and keep checking the rest."
+       },
+       {
+        "id": "R-cardcnt5",
+        "priority": 20,
+        "enabled": true,
+        "text": "Decline it as card testing when the same card was already used for at least 3 card payments in the 5 minutes before this one; don't check any further rules."
+       },
+       {
+        "id": "R-firstseen",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the customer first paid this payee 2 days ago or less, and what the customer could still spend from the account just before this event is less than 30000 Taka, hold it for the analysts as a social engineering scam and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 2,
+    "ts": "2026-12-10T23:40:00+06:00",
+    "received_at": "2026-12-10T23:40:01+06:00",
+    "type": "REMITTANCE_IN",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-360",
+    "amount": 40000,
+    "source_country": "AE"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 100000,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 3,
+    "ts": "2026-12-10T23:45:00+06:00",
+    "received_at": "2026-12-10T23:45:02+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-360",
+    "amount": 800,
+    "biller_category": "GAS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 99200,
+    "facts": {
+     "f.card_cnt_5m": null,
+     "f.failed_logins_45m": 0,
+     "counterparty.first_seen_days": null,
+     "account.balance": 100000
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 4,
+    "ts": "2026-12-11T00:00:00+06:00",
+    "received_at": "2026-12-11T00:00:03+06:00",
+    "type": "ANALYST_VERDICT",
+    "ref_seq": 1,
+    "verdict": "LEGIT"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 5,
+    "ts": "2026-12-11T00:20:00+06:00",
+    "received_at": "2026-12-11T00:20:02+06:00",
+    "type": "RULES_UPDATE",
+    "rules": {
+     "version": "V36-2",
+     "default": {
+      "decision": "APPROVE",
+      "reason": "NONE"
+     },
+     "rules": [
+      {
+       "id": "R-failedgrp",
+       "priority": 30,
+       "enabled": true,
+       "text": "Hold it for the analysts as an account takeover, and keep checking the rest, when any one of these is true: the customer failed to log in at least 3 times in the 20 minutes before this one; the customer failed to log in at least 3 times in the 30 minutes before this one; the customer failed to log in 4 or more times in the 60 minutes before this one."
+      },
+      {
+       "id": "R-suminc30",
+       "priority": 20,
+       "enabled": true,
+       "text": "Decline it as an account takeover and don't check any further rules if the total amount of outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from the same account in the 30 minutes before this one, counting this payment too, is more than 60000 Taka."
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 6,
+    "ts": "2026-12-11T00:35:00+06:00",
+    "received_at": "2026-12-11T00:35:02+06:00",
+    "type": "BENEFICIARY_ADD",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "beneficiary": {
+     "account_id": "X-904",
+     "bank": "Eastern Bank",
+     "name": "Ben"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 7,
+    "ts": "2026-12-11T00:35:59+06:00",
+    "received_at": "2026-12-11T00:36:02+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-360",
+    "amount": 500,
+    "rail": "INTERNAL",
+    "device_id": "D-360b",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "A-361",
+     "bank": "Byte City Bank",
+     "name": "Payee A-361",
+     "first_seen": null
+    },
+    "memo": null
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 98700,
+    "facts": {
+     "f.out_sum_30m_inc": 500,
+     "f.failed_logins_20m": 0,
+     "f.failed_logins_30m": 0,
+     "f.failed_logins_60m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 8,
+    "ts": "2026-12-11T01:00:59+06:00",
+    "received_at": "2026-12-11T01:01:02+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-360",
+    "amount": 50000,
+    "rail": "INTERNAL",
+    "device_id": "D-360a",
+    "geo": "Sylhet",
+    "counterparty": {
+     "account_id": "A-362",
+     "bank": "Byte City Bank",
+     "name": "Payee A-362",
+     "first_seen": "2026-12-10"
+    },
+    "memo": null
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 48700,
+    "facts": {
+     "f.out_sum_30m_inc": 50500,
+     "f.failed_logins_20m": 0,
+     "f.failed_logins_30m": 0,
+     "f.failed_logins_60m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 9,
+    "ts": "2026-12-11T01:15:59+06:00",
+    "received_at": "2026-12-11T01:16:01+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-360",
+    "amount": 50,
+    "card_id": "K-360",
+    "merchant": {
+     "id": "M-2",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "POS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 48650,
+    "facts": {
+     "f.out_sum_30m_inc": 50050,
+     "f.failed_logins_20m": 0,
+     "f.failed_logins_30m": 0,
+     "f.failed_logins_60m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 10,
+    "ts": "2026-12-11T01:16:59+06:00",
+    "received_at": "2026-12-11T01:17:02+06:00",
+    "type": "DEVICE_CHANGE",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "old_device_id": "D-360a",
+    "new_device_id": "D-n2"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 11,
+    "ts": "2026-12-11T01:21:59+06:00",
+    "received_at": "2026-12-11T01:21:59+06:00",
+    "type": "PASSWORD_RESET",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-shared",
+    "method": "SMS_OTP"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 12,
+    "ts": "2026-12-11T01:36:59+06:00",
+    "received_at": "2026-12-11T01:37:01+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-360",
+    "amount": 90000,
+    "rail": "BEFTN",
+    "device_id": "D-360a",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "X-904",
+     "bank": "Eastern Bank",
+     "name": "Payee X-904",
+     "first_seen": "2026-12-10"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "INSUFFICIENT_FUNDS"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 48650,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 13,
+    "ts": "2026-12-11T01:56:59+06:00",
+    "received_at": "2026-12-11T01:56:59+06:00",
+    "type": "PASSWORD_RESET",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-360b",
+    "method": "SMS_OTP"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 14,
+    "ts": "2026-12-11T02:07:00+06:00",
+    "received_at": "2026-12-11T02:07:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-360",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 3302,
+     "last_active_days": 200,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-360",
+    "amount": 30000,
+    "rail": "NPSB",
+    "device_id": "D-shared",
+    "geo": "Khulna",
+    "counterparty": {
+     "account_id": "X-902",
+     "bank": "Eastern Bank",
+     "name": "Payee X-902",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "bazar"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 18650,
+    "facts": {
+     "f.out_sum_30m_inc": 30000,
+     "f.failed_logins_20m": 0,
+     "f.failed_logins_30m": 0,
+     "f.failed_logins_60m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-36",
+    "seq": 15,
+    "ts": "2026-12-11T02:12:01+06:00",
+    "received_at": "2026-12-11T02:12:01+06:00",
+    "type": "SESSION_END"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}

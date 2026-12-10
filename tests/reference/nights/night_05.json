@@ -1,0 +1,953 @@
+{
+ "night": "VER-05",
+ "rule_keys": {
+  "R-emptyin": "emptyin",
+  "R-sinceout": "sinceout",
+  "R-outcnt60": "outcnt60",
+  "R-cardmax120": "cardmax120",
+  "R-cardgrp": "cardgrp",
+  "R-custamt": "custamt"
+ },
+ "compiled": {
+  "R-emptyin": {
+   "when": {
+    "fact": "event.biller_category",
+    "op": "in",
+    "value": []
+   },
+   "then": {
+    "decision": "DECLINE",
+    "reason": "MULE_ACTIVITY",
+    "freeze": false
+   },
+   "stop": true
+  },
+  "R-sinceout": {
+   "when": {
+    "fact": "f.mins_since_out",
+    "op": "lt",
+    "value": 2
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "MULE_ACTIVITY",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-outcnt60": {
+   "when": {
+    "fact": "f.out_cnt_60m",
+    "op": "gte",
+    "value": 5
+   },
+   "then": {
+    "decision": "DECLINE",
+    "reason": "MULE_ACTIVITY",
+    "freeze": true
+   },
+   "stop": true
+  },
+  "R-cardmax120": {
+   "when": {
+    "fact": "f.card_max_120m",
+    "op": "gte",
+    "value": 20000
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "NONE",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-cardgrp": {
+   "when": {
+    "any": [
+     {
+      "fact": "f.card_count_10m",
+      "op": "gte",
+      "value": 2
+     },
+     {
+      "fact": "f.card_txn_15m",
+      "op": "gte",
+      "value": 3
+     },
+     {
+      "fact": "f.card_30m",
+      "op": "gte",
+      "value": 4
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "CARD_TESTING",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-custamt": {
+   "when": {
+    "fact": "f.cust_amt_60m",
+    "op": "gt",
+    "value": 30000
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "ACCOUNT_TAKEOVER",
+    "freeze": false
+   },
+   "stop": false
+  }
+ },
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:00:00+06:00",
+    "received_at": "2026-12-10T22:00:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:00:00+06:00",
+     "night_end": "2026-12-11T04:00:00+06:00",
+     "hold_capacity_per_hour": 5,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-050",
+       "customer_id": "C-050",
+       "balance": 120000
+      },
+      {
+       "account_id": "A-051",
+       "customer_id": "C-051",
+       "balance": 200000
+      },
+      {
+       "account_id": "A-052",
+       "customer_id": "C-052",
+       "balance": 200000
+      }
+     ],
+     "rules": {
+      "version": "V05-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-emptyin",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the bill's category is one of an empty list of values, which is never true, decline it as mule activity and don't check any further rules."
+       },
+       {
+        "id": "R-sinceout",
+        "priority": 30,
+        "enabled": true,
+        "text": "If the same account's latest outgoing payment (a transfer, MFS cash-out, card payment or bill payment) was less than 2 minutes before this one, hold it for the analysts as mule activity and keep checking the rest."
+       },
+       {
+        "id": "R-outcnt60",
+        "priority": 20,
+        "enabled": false,
+        "text": "If the same account made 5 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 60 minutes before this one, decline it as mule activity, freeze the account, and don't check any further rules."
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 2,
+    "ts": "2026-12-10T22:00:01+06:00",
+    "received_at": "2026-12-10T22:00:04+06:00",
+    "type": "SIM_SWAP",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 3,
+    "ts": "2026-12-10T22:30:01+06:00",
+    "received_at": "2026-12-10T22:30:03+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-051",
+    "amount": 25000,
+    "card_id": "K-051",
+    "merchant": {
+     "id": "M-1",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "POS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 175000,
+    "facts": {
+     "f.mins_since_out": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 4,
+    "ts": "2026-12-10T22:32:01+06:00",
+    "received_at": "2026-12-10T22:32:02+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-050",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "36-45",
+     "account_age_days": 2157,
+     "last_active_days": 0,
+     "avg_monthly_out": 0,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-050",
+    "amount": 1500,
+    "biller_category": "ELECTRICITY"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 118500,
+    "facts": {
+     "f.mins_since_out": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 5,
+    "ts": "2026-12-10T22:33:02+06:00",
+    "received_at": "2026-12-10T22:33:03+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-050",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "36-45",
+     "account_age_days": 2157,
+     "last_active_days": 0,
+     "avg_monthly_out": 0,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-050",
+    "amount": 10000,
+    "rail": "NPSB",
+    "device_id": "D-shared",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-901",
+     "bank": "Eastern Bank",
+     "name": "Payee X-901",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "rent"
+   },
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "MULE_ACTIVITY"
+    ],
+    "matched_rules": [
+     "R-sinceout"
+    ],
+    "actions": [],
+    "balance_after": 108500,
+    "facts": {
+     "f.mins_since_out": 1
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 6,
+    "ts": "2026-12-10T22:34:02+06:00",
+    "received_at": "2026-12-10T22:34:03+06:00",
+    "type": "SALARY_CREDIT",
+    "customer": {
+     "id": "C-050",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "36-45",
+     "account_age_days": 2157,
+     "last_active_days": 0,
+     "avg_monthly_out": 0,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-050",
+    "amount": 50000,
+    "source": "ACME Ltd"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 158500,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 7,
+    "ts": "2026-12-10T22:39:02+06:00",
+    "received_at": "2026-12-10T22:39:04+06:00",
+    "type": "DEVICE_CHANGE",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "old_device_id": "D-051a",
+    "new_device_id": "D-n3"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 8,
+    "ts": "2026-12-10T22:42:02+06:00",
+    "received_at": "2026-12-10T22:42:04+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-051",
+    "amount": 10000,
+    "rail": "BEFTN",
+    "device_id": "D-051b",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-901",
+     "bank": "Eastern Bank",
+     "name": "Payee X-901",
+     "first_seen": "2026-12-10"
+    },
+    "memo": "invest bonus"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 165000,
+    "facts": {
+     "f.mins_since_out": 12
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 9,
+    "ts": "2026-12-10T22:52:03+06:00",
+    "received_at": "2026-12-10T22:52:06+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-051a",
+    "geo": "Rajshahi",
+    "success": false
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 10,
+    "ts": "2026-12-10T22:57:03+06:00",
+    "received_at": "2026-12-10T22:57:06+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-051",
+    "amount": 800,
+    "biller_category": "ELECTRICITY"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 164200,
+    "facts": {
+     "f.mins_since_out": 15
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 11,
+    "ts": "2026-12-10T23:12:03+06:00",
+    "received_at": "2026-12-10T23:12:04+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-050",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "36-45",
+     "account_age_days": 2157,
+     "last_active_days": 0,
+     "avg_monthly_out": 0,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-050",
+    "amount": 15000,
+    "rail": "INTERNAL",
+    "device_id": "D-050a",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "A-052",
+     "bank": "Byte City Bank",
+     "name": "Payee A-052",
+     "first_seen": null
+    },
+    "memo": "rent"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 143500,
+    "facts": {
+     "f.mins_since_out": 39
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 12,
+    "ts": "2026-12-10T23:14:03+06:00",
+    "received_at": "2026-12-10T23:14:06+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-050",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "36-45",
+     "account_age_days": 2157,
+     "last_active_days": 0,
+     "avg_monthly_out": 0,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-050",
+    "amount": 10000,
+    "rail": "NPSB",
+    "device_id": "D-050b",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-901",
+     "bank": "Eastern Bank",
+     "name": "Payee X-901",
+     "first_seen": null
+    },
+    "memo": "bazar"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 133500,
+    "facts": {
+     "f.mins_since_out": 2
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 13,
+    "ts": "2026-12-10T23:44:03+06:00",
+    "received_at": "2026-12-10T23:44:04+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-050",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "36-45",
+     "account_age_days": 2157,
+     "last_active_days": 0,
+     "avg_monthly_out": 0,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-050",
+    "amount": 90000,
+    "rail": "RTGS",
+    "device_id": "D-050a",
+    "geo": "Khulna",
+    "counterparty": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Payee X-903",
+     "first_seen": null
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 43500,
+    "facts": {
+     "f.mins_since_out": 30
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 14,
+    "ts": "2026-12-10T23:44:33+06:00",
+    "received_at": "2026-12-10T23:44:34+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-050",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "36-45",
+     "account_age_days": 2157,
+     "last_active_days": 0,
+     "avg_monthly_out": 0,
+     "home_geo": "Dhaka"
+    },
+    "device_id": "D-050a",
+    "geo": "Dhaka",
+    "success": true
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 15,
+    "ts": "2026-12-11T00:29:33+06:00",
+    "received_at": "2026-12-11T00:29:34+06:00",
+    "type": "RULES_UPDATE",
+    "rules": {
+     "version": "V05-2",
+     "default": {
+      "decision": "APPROVE",
+      "reason": "NONE"
+     },
+     "rules": [
+      {
+       "id": "R-cardmax120",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the largest card payment amount on the same card in the 120 minutes before this one, counting this payment too, is at least 20000, hold it for the analysts with no fraud reason, and keep checking the rest."
+      },
+      {
+       "id": "R-cardgrp",
+       "priority": 20,
+       "enabled": false,
+       "text": "Hold it for the analysts as card testing when any one of these is true: the same card made 2 or more card payments in the 10 minutes before this one; the same card made at least 3 card payments in the 15 minutes before this one; the same card made 4 or more card payments in the 30 minutes before this one. Keep checking the rest."
+      },
+      {
+       "id": "R-custamt",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the total amount of the same customer's earlier transfers and logins in the 60 minutes before this one is more than 30000 Taka, hold it for the analysts as an account takeover and keep checking the rest."
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 16,
+    "ts": "2026-12-11T00:30:33+06:00",
+    "received_at": "2026-12-11T00:30:33+06:00",
+    "type": "BENEFICIARY_ADD",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "beneficiary": {
+     "account_id": "X-902",
+     "bank": "Eastern Bank",
+     "name": "Ben"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 17,
+    "ts": "2026-12-11T00:55:33+06:00",
+    "received_at": "2026-12-11T00:55:35+06:00",
+    "type": "SALARY_CREDIT",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-051",
+    "amount": 50000,
+    "source": "ACME Ltd"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 214200,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 18,
+    "ts": "2026-12-11T00:56:33+06:00",
+    "received_at": "2026-12-11T00:56:34+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-051a",
+    "geo": "Rajshahi",
+    "success": false
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 19,
+    "ts": "2026-12-11T00:58:33+06:00",
+    "received_at": "2026-12-11T00:58:35+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-051",
+     "segment": "BUSINESS",
+     "age_band": "60+",
+     "account_age_days": 1300,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-051",
+    "amount": 50,
+    "card_id": "K-051",
+    "merchant": {
+     "id": "M-2",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "ONLINE"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 214150,
+    "facts": {
+     "f.card_max_120m": 50,
+     "f.cust_amt_60m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 20,
+    "ts": "2026-12-11T01:23:33+06:00",
+    "received_at": "2026-12-11T01:23:35+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-052",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "26-35",
+     "account_age_days": 1022,
+     "last_active_days": 3,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-052",
+    "amount": 30000,
+    "rail": "RTGS",
+    "device_id": "D-052b",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Payee X-903",
+     "first_seen": null
+    },
+    "memo": "INVEST now"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 185000,
+    "facts": {
+     "f.card_max_120m": null,
+     "f.cust_amt_60m": 0
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 21,
+    "ts": "2026-12-11T01:43:33+06:00",
+    "received_at": "2026-12-11T01:43:36+06:00",
+    "type": "SALARY_CREDIT",
+    "customer": {
+     "id": "C-052",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "26-35",
+     "account_age_days": 1022,
+     "last_active_days": 3,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "account_id": "A-052",
+    "amount": 30000,
+    "source": "ACME Ltd"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 215000,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 22,
+    "ts": "2026-12-11T01:45:33+06:00",
+    "received_at": "2026-12-11T01:45:33+06:00",
+    "type": "BENEFICIARY_ADD",
+    "customer": {
+     "id": "C-052",
+     "segment": "EXPAT_FAMILY",
+     "age_band": "26-35",
+     "account_age_days": 1022,
+     "last_active_days": 3,
+     "avg_monthly_out": 30000,
+     "home_geo": "Dhaka"
+    },
+    "beneficiary": {
+     "account_id": "X-901",
+     "bank": "Eastern Bank",
+     "name": "Ben"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-05",
+    "seq": 23,
+    "ts": "2026-12-11T01:55:34+06:00",
+    "received_at": "2026-12-11T01:55:37+06:00",
+    "type": "SESSION_END"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}

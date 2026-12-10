@@ -1,0 +1,947 @@
+{
+ "night": "VER-10",
+ "rule_keys": {
+  "R-railneq": "railneq",
+  "R-firstseen": "firstseen",
+  "R-emptyall": "emptyall",
+  "R-memomissing": "memomissing",
+  "R-fraudpayee": "fraudpayee",
+  "R-benefnew": "benefnew"
+ },
+ "compiled": {
+  "R-railneq": {
+   "when": {
+    "all": [
+     {
+      "fact": "event.rail",
+      "op": "neq",
+      "value": "INTERNAL"
+     },
+     {
+      "fact": "event.amount",
+      "op": "gt",
+      "value": 50000
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "NONE",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-firstseen": {
+   "when": {
+    "all": [
+     {
+      "fact": "counterparty.first_seen_days",
+      "op": "lte",
+      "value": 2
+     },
+     {
+      "fact": "account.balance",
+      "op": "lt",
+      "value": 30000
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "SOCIAL_ENGINEERING_SCAM",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-emptyall": {
+   "when": {
+    "all": []
+   },
+   "then": {
+    "decision": "APPROVE",
+    "reason": "NONE",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-memomissing": {
+   "when": {
+    "all": [
+     {
+      "fact": "event.memo",
+      "op": "is_missing",
+      "value": null
+     },
+     {
+      "fact": "counterparty.is_new",
+      "op": "eq",
+      "value": true
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "SOCIAL_ENGINEERING_SCAM",
+    "freeze": false
+   },
+   "stop": false
+  },
+  "R-fraudpayee": {
+   "when": {
+    "fact": "counterparty.confirmed_fraud",
+    "op": "eq",
+    "value": true
+   },
+   "then": {
+    "decision": "DECLINE",
+    "reason": "SOCIAL_ENGINEERING_SCAM",
+    "freeze": true
+   },
+   "stop": true
+  },
+  "R-benefnew": {
+   "when": {
+    "all": [
+     {
+      "fact": "counterparty.is_new",
+      "op": "eq",
+      "value": true
+     },
+     {
+      "fact": "counterparty.mins_since_beneficiary_add",
+      "op": "lte",
+      "value": 30
+     },
+     {
+      "fact": "txn.amount_pct_of_monthly_avg",
+      "op": "gte",
+      "value": 300
+     }
+    ]
+   },
+   "then": {
+    "decision": "HOLD",
+    "reason": "SOCIAL_ENGINEERING_SCAM",
+    "freeze": false
+   },
+   "stop": false
+  }
+ },
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T23:45:00+06:00",
+    "received_at": "2026-12-10T23:45:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T23:45:00+06:00",
+     "night_end": "2026-12-11T05:45:00+06:00",
+     "hold_capacity_per_hour": 3,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-100",
+       "customer_id": "C-100",
+       "balance": 120000
+      },
+      {
+       "account_id": "A-101",
+       "customer_id": "C-101",
+       "balance": 20000
+      },
+      {
+       "account_id": "A-102",
+       "customer_id": "C-102",
+       "balance": 60000
+      },
+      {
+       "account_id": "A-103",
+       "customer_id": "C-103",
+       "balance": 200000
+      }
+     ],
+     "rules": {
+      "version": "V10-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-railneq",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the transfer rail is something other than INTERNAL and the amount is more than 50000 Taka, hold it for the analysts with no fraud reason, and keep checking the rest."
+       },
+       {
+        "id": "R-firstseen",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the customer first paid this payee 2 days ago or less, and what the customer could still spend from the account just before this event is less than 30000 Taka, hold it for the analysts as a social engineering scam and keep checking the rest."
+       },
+       {
+        "id": "R-emptyall",
+        "priority": 10,
+        "enabled": true,
+        "text": "Approve it with no fraud reason when all of an empty list of conditions are met, which is always true, and keep checking the rest."
+       },
+       {
+        "id": "R-memomissing",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the memo is missing or null and it's a transfer to a payee they have never paid before, hold it for the analysts as a social engineering scam and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 2,
+    "ts": "2026-12-11T00:15:00+06:00",
+    "received_at": "2026-12-11T00:15:03+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-102",
+     "segment": "ELDERLY",
+     "age_band": "18-25",
+     "account_age_days": 3491,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-102",
+    "amount": 101,
+    "card_id": "K-102",
+    "merchant": {
+     "id": "M-1",
+     "category": "GROCERY",
+     "country": "BD"
+    },
+    "entry_mode": "POS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 59899,
+    "facts": {
+     "counterparty.first_seen_days": null,
+     "account.balance": 60000,
+     "counterparty.is_new": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 3,
+    "ts": "2026-12-11T00:45:01+06:00",
+    "received_at": "2026-12-11T00:45:01+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-103",
+     "segment": "GENERAL",
+     "age_band": "26-35",
+     "account_age_days": 802,
+     "last_active_days": 365,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "device_id": "D-shared",
+    "geo": "Dhaka",
+    "success": true
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 4,
+    "ts": "2026-12-11T00:50:01+06:00",
+    "received_at": "2026-12-11T00:50:02+06:00",
+    "type": "MFS_CASHOUT",
+    "customer": {
+     "id": "C-103",
+     "segment": "GENERAL",
+     "age_band": "26-35",
+     "account_age_days": 802,
+     "last_active_days": 365,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-103",
+    "amount": 9999,
+    "agent_id": "AG-2",
+    "geo": "Sylhet",
+    "memo": "INVEST now"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 190001,
+    "facts": {
+     "counterparty.first_seen_days": null,
+     "account.balance": 200000,
+     "counterparty.is_new": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 5,
+    "ts": "2026-12-11T00:53:01+06:00",
+    "received_at": "2026-12-11T00:53:02+06:00",
+    "type": "BENEFICIARY_ADD",
+    "customer": {
+     "id": "C-100",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 133,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "beneficiary": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Ben"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 6,
+    "ts": "2026-12-11T01:13:01+06:00",
+    "received_at": "2026-12-11T01:13:03+06:00",
+    "type": "MFS_CASHOUT",
+    "customer": {
+     "id": "C-100",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 133,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-100",
+    "amount": 2000,
+    "agent_id": "AG-3",
+    "geo": "Dhaka",
+    "memo": "লটারি জিতেছেন"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 118000,
+    "facts": {
+     "counterparty.first_seen_days": null,
+     "account.balance": 120000,
+     "counterparty.is_new": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 7,
+    "ts": "2026-12-11T01:23:01+06:00",
+    "received_at": "2026-12-11T01:23:02+06:00",
+    "type": "BILL_PAY",
+    "customer": {
+     "id": "C-100",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 133,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-100",
+    "amount": 3000,
+    "biller_category": "GAS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 115000,
+    "facts": {
+     "counterparty.first_seen_days": null,
+     "account.balance": 118000,
+     "counterparty.is_new": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 8,
+    "ts": "2026-12-11T01:28:01+06:00",
+    "received_at": "2026-12-11T01:28:02+06:00",
+    "type": "MFS_CASHOUT",
+    "customer": {
+     "id": "C-100",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 133,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-100",
+    "amount": 9999,
+    "agent_id": "AG-1",
+    "geo": "Dhaka",
+    "memo": "লটারি জিতেছেন"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 105001,
+    "facts": {
+     "counterparty.first_seen_days": null,
+     "account.balance": 115000,
+     "counterparty.is_new": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 9,
+    "ts": "2026-12-11T01:38:01+06:00",
+    "received_at": "2026-12-11T01:38:01+06:00",
+    "type": "CARD_TXN",
+    "customer": {
+     "id": "C-102",
+     "segment": "ELDERLY",
+     "age_band": "18-25",
+     "account_age_days": 3491,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-102",
+    "amount": 6000,
+    "card_id": "K-102",
+    "merchant": {
+     "id": "M-1",
+     "category": "GROCERY",
+     "country": "SG"
+    },
+    "entry_mode": "POS"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 53899,
+    "facts": {
+     "counterparty.first_seen_days": null,
+     "account.balance": 59899,
+     "counterparty.is_new": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 10,
+    "ts": "2026-12-11T01:43:02+06:00",
+    "received_at": "2026-12-11T01:43:05+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-102",
+     "segment": "ELDERLY",
+     "age_band": "18-25",
+     "account_age_days": 3491,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-102",
+    "amount": 20000,
+    "rail": "INTERNAL",
+    "device_id": "D-102a",
+    "geo": "Khulna",
+    "counterparty": {
+     "account_id": "A-101",
+     "bank": "Byte City Bank",
+     "name": "Payee A-101",
+     "first_seen": null
+    },
+    "memo": "Taka pathao URGENT"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 33899,
+    "facts": {
+     "counterparty.first_seen_days": null,
+     "account.balance": 53899,
+     "counterparty.is_new": true
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 11,
+    "ts": "2026-12-11T01:53:02+06:00",
+    "received_at": "2026-12-11T01:53:04+06:00",
+    "type": "SIM_SWAP",
+    "customer": {
+     "id": "C-102",
+     "segment": "ELDERLY",
+     "age_band": "18-25",
+     "account_age_days": 3491,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Khulna"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 12,
+    "ts": "2026-12-11T01:58:02+06:00",
+    "received_at": "2026-12-11T01:58:02+06:00",
+    "type": "ANALYST_VERDICT",
+    "ref_seq": 11,
+    "verdict": "FRAUD"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 13,
+    "ts": "2026-12-11T02:58:02+06:00",
+    "received_at": "2026-12-11T02:58:03+06:00",
+    "type": "REMITTANCE_IN",
+    "customer": {
+     "id": "C-100",
+     "segment": "GENERAL",
+     "age_band": "36-45",
+     "account_age_days": 133,
+     "last_active_days": 3,
+     "avg_monthly_out": 10000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-100",
+    "amount": 10000,
+    "source_country": "AE"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 115001,
+    "facts": {}
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 14,
+    "ts": "2026-12-11T03:03:02+06:00",
+    "received_at": "2026-12-11T03:03:02+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-103",
+     "segment": "GENERAL",
+     "age_band": "26-35",
+     "account_age_days": 802,
+     "last_active_days": 365,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-103",
+    "amount": 90000,
+    "rail": "INTERNAL",
+    "device_id": "D-103b",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "A-101",
+     "bank": "Byte City Bank",
+     "name": "Payee A-101",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "Bonus টাকা"
+   },
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [
+     "R-emptyall"
+    ],
+    "actions": [],
+    "balance_after": 100001,
+    "facts": {
+     "counterparty.first_seen_days": 40,
+     "account.balance": 190001,
+     "counterparty.is_new": false
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 15,
+    "ts": "2026-12-11T03:33:02+06:00",
+    "received_at": "2026-12-11T03:33:04+06:00",
+    "type": "RULES_UPDATE",
+    "rules": {
+     "version": "V10-2",
+     "default": {
+      "decision": "HOLD",
+      "reason": "NONE"
+     },
+     "rules": [
+      {
+       "id": "R-memomissing",
+       "priority": 20,
+       "enabled": true,
+       "text": "If the memo is missing or null and it's a transfer to a payee they have never paid before, hold it for the analysts as a social engineering scam and keep checking the rest."
+      },
+      {
+       "id": "R-fraudpayee",
+       "priority": 30,
+       "enabled": true,
+       "text": "If the bank's analysts have confirmed the payee as a fraudster, decline it as a social engineering scam, freeze the account, and don't check any further rules."
+      },
+      {
+       "id": "R-benefnew",
+       "priority": 20,
+       "enabled": true,
+       "text": "Hold it for the analysts as a social engineering scam, and keep checking the rest, when three things come together: it's a transfer to a payee this customer has never paid before, this customer added that payee as a beneficiary 30 minutes ago or less, and the amount is at least 300 percent of the customer's average monthly outgoing amount."
+      }
+     ]
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 16,
+    "ts": "2026-12-11T04:03:02+06:00",
+    "received_at": "2026-12-11T04:03:03+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-103",
+     "segment": "GENERAL",
+     "age_band": "26-35",
+     "account_age_days": 802,
+     "last_active_days": 365,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-103",
+    "amount": 15000,
+    "rail": "BEFTN",
+    "device_id": "D-shared",
+    "geo": "Rajshahi",
+    "counterparty": {
+     "account_id": "X-903",
+     "bank": "Eastern Bank",
+     "name": "Payee X-903",
+     "first_seen": "2026-12-08"
+    },
+    "memo": "লটারি জিতেছেন"
+   },
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 85001,
+    "facts": {
+     "counterparty.is_new": false,
+     "counterparty.mins_since_beneficiary_add": null,
+     "txn.amount_pct_of_monthly_avg": 150,
+     "counterparty.confirmed_fraud": false
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 17,
+    "ts": "2026-12-11T04:33:02+06:00",
+    "received_at": "2026-12-11T04:33:05+06:00",
+    "type": "BENEFICIARY_ADD",
+    "customer": {
+     "id": "C-103",
+     "segment": "GENERAL",
+     "age_band": "26-35",
+     "account_age_days": 802,
+     "last_active_days": 365,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "beneficiary": {
+     "account_id": "X-904",
+     "bank": "Eastern Bank",
+     "name": "Ben"
+    }
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 18,
+    "ts": "2026-12-11T04:58:02+06:00",
+    "received_at": "2026-12-11T04:58:03+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-103",
+     "segment": "GENERAL",
+     "age_band": "26-35",
+     "account_age_days": 802,
+     "last_active_days": 365,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "account_id": "A-103",
+    "amount": 5000,
+    "rail": "NPSB",
+    "device_id": "D-103b",
+    "geo": "Sylhet",
+    "counterparty": {
+     "account_id": "X-901",
+     "bank": "Eastern Bank",
+     "name": "Payee X-901",
+     "first_seen": "2026-12-10"
+    },
+    "memo": "rent"
+   },
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 80001,
+    "facts": {
+     "counterparty.is_new": false,
+     "counterparty.mins_since_beneficiary_add": null,
+     "txn.amount_pct_of_monthly_avg": 50,
+     "counterparty.confirmed_fraud": false
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 19,
+    "ts": "2026-12-11T05:13:02+06:00",
+    "received_at": "2026-12-11T05:13:02+06:00",
+    "type": "DEVICE_CHANGE",
+    "customer": {
+     "id": "C-103",
+     "segment": "GENERAL",
+     "age_band": "26-35",
+     "account_age_days": 802,
+     "last_active_days": 365,
+     "avg_monthly_out": 10000,
+     "home_geo": "Sylhet"
+    },
+    "old_device_id": "D-103a",
+    "new_device_id": "D-n3"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 20,
+    "ts": "2026-12-11T05:28:02+06:00",
+    "received_at": "2026-12-11T05:28:03+06:00",
+    "type": "MFS_CASHOUT",
+    "customer": {
+     "id": "C-102",
+     "segment": "ELDERLY",
+     "age_band": "18-25",
+     "account_age_days": 3491,
+     "last_active_days": 365,
+     "avg_monthly_out": 30000,
+     "home_geo": "Khulna"
+    },
+    "account_id": "A-102",
+    "amount": 10000,
+    "agent_id": "AG-1",
+    "geo": "Sylhet",
+    "memo": "টাকা পাঠাও"
+   },
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 23899,
+    "facts": {
+     "counterparty.is_new": null,
+     "counterparty.mins_since_beneficiary_add": null,
+     "txn.amount_pct_of_monthly_avg": 33,
+     "counterparty.confirmed_fraud": null
+    }
+   }
+  },
+  {
+   "event": {
+    "session_id": "VER-10",
+    "seq": 21,
+    "ts": "2026-12-11T05:33:02+06:00",
+    "received_at": "2026-12-11T05:33:05+06:00",
+    "type": "SESSION_END"
+   },
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}
