@@ -20,7 +20,8 @@ import java.util.concurrent.locks.ReentrantLock;
 /** All state of one night. Every field below the lock is guarded by {@link #lock}. */
 public final class Session {
     /** A valid event waiting for its turn. payload = event without received_at. */
-    public record Pending(ObjectNode payload, ObjectNode event, String type, CompletableFuture<Response> future) {}
+    public record Pending(ObjectNode payload, ObjectNode event, String type, CompletableFuture<Response> future,
+                          long deadlineNanos) {}
 
     /** A processed event and the answer it got. */
     public record Stored(ObjectNode payload, Response response) {}
@@ -41,8 +42,14 @@ public final class Session {
     public final Ledger ledger;
     /** Every valid, non-duplicate event already processed, in seq order, whatever decision it got. */
     public final List<HistoryEvent> history = new ArrayList<>();
-    /** Ruleset in force for the next event (compiled in the background; never fails, see DecisionPipeline). */
-    public CompletableFuture<CompiledRuleset> ruleset;
+    /** Best ruleset available now; replaced when a newer compile finishes (even late). */
+    public volatile CompiledRuleset liveRules = CompiledRuleset.defaultOnly("", com.nightwatch.rule.model.Decision.APPROVE, "NONE");
+    /** Completes when the latest ruleset compile has finished (successfully or not). */
+    public volatile CompletableFuture<Void> compiling;
+    public final Object rulesLock = new Object();
+    public long compileGen;   // pipeline, under the session lock
+    public long gaveUpGen;    // pipeline, under the session lock: a request already waited this long for this compile
+    public long appliedGen;   // guarded by rulesLock
 
     /** Created from a validated SESSION_START; it is itself the first event to be sequenced. */
     public Session(ObjectNode sessionStart) {

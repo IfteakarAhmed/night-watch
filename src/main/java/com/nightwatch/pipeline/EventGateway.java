@@ -19,6 +19,7 @@ public class EventGateway {
     }
 
     public Response handle(String body) {
+        long arrived = System.nanoTime();
         try {
             ObjectNode e = Json.parseObject(body);
             String type = EventValidator.envelope(e);
@@ -27,7 +28,7 @@ public class EventGateway {
             EventValidator.typeFields(e, type);
             if (s == null) s = sessions.getOrCreate(e);
             EventValidator.accounts(e, type, s.accountIds);
-            return sequencer.submit(s, e, type);
+            return sequencer.submit(s, e, type, arrived);
         } catch (ValidationException v) {
             return Response.error(v.status(), v.code());
         }

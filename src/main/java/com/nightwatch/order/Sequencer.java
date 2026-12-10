@@ -18,6 +18,9 @@ import java.util.concurrent.TimeUnit;
  * stored response, and gives up on a missing seq after gap_timeout_ms.
  */
 public class Sequencer {
+    /** Total time budget of one request, from arrival (spec limit is 8 s). */
+    public static final long REQUEST_BUDGET_MS = 7000;
+    /** A request waits for its own future at most this long from arrival. */
     static final long WAIT_MS = 7500;
 
     private static final ScheduledExecutorService TIMERS = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -33,7 +36,7 @@ public class Sequencer {
     }
 
     /** Submits a fully validated event and waits for its answer. */
-    public Response submit(Session s, ObjectNode event, String type) {
+    public Response submit(Session s, ObjectNode event, String type, long arrivedNanos) {
         long seq = event.get("seq").asLong();
         ObjectNode payload = Json.withoutReceivedAt(event);
         CompletableFuture<Response> future;
@@ -51,18 +54,20 @@ public class Sequencer {
                 return Response.error(409, "STALE_SEQ");
             } else {
                 future = new CompletableFuture<>();
-                s.pending.put(seq, new Pending(payload, event, type, future));
+                s.pending.put(seq, new Pending(payload, event, type, future,
+                        arrivedNanos + TimeUnit.MILLISECONDS.toNanos(REQUEST_BUDGET_MS)));
                 drain(s);
             }
         } finally {
             s.lock.unlock();
         }
-        return await(future, type);
+        return await(future, type, arrivedNanos);
     }
 
-    private Response await(CompletableFuture<Response> f, String type) {
+    private Response await(CompletableFuture<Response> f, String type, long arrivedNanos) {
         try {
-            return f.get(WAIT_MS, TimeUnit.MILLISECONDS);
+            long left = TimeUnit.MILLISECONDS.toNanos(WAIT_MS) - (System.nanoTime() - arrivedNanos);
+            return f.get(Math.max(1, left), TimeUnit.NANOSECONDS);
         } catch (Exception e) {
             return fallback(type);
         }
@@ -74,7 +79,7 @@ public class Sequencer {
         while ((p = s.pending.remove(s.nextSeq)) != null) {
             Response r;
             try {
-                r = processor.process(s, p.event(), p.type());
+                r = processor.process(s, p.event(), p.type(), p.deadlineNanos());
             } catch (Throwable t) {
                 r = fallback(p.type());
             }

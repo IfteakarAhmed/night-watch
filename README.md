@@ -63,12 +63,24 @@ Deployed on Render as a Docker web service (health check path `/health`, a singl
 |---|---|
 | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY` | provider keys (secrets, never committed) |
 | `CLAUDE_MODEL` | default `claude-sonnet-5-5` |
-| `GEMINI_MODEL`, `NVIDIA_MODEL` | model overrides for the fallback providers |
+| `GEMINI_MODEL`, `NVIDIA_MODEL` | model overrides; unset = the models are discovered automatically |
 | `CLAUDE_STRATEGY` | `sonnet` (default) or `haiku_first` (Haiku, then Sonnet, then the fallbacks) |
+| `NIGHTWATCH_CLAUDE_EFFORT` | `low`, `medium` or `high`; unset = no effort setting is sent. (Not `CLAUDE_EFFORT`: Claude Code exports that name itself.) |
+| `CLAUDE_WARMUP` | `true`/`false`: one small Claude compile at startup to warm the connection and prompt cache; default `true` in the jar, `false` in unit tests |
 | `PORT` | HTTP port, default 8080 |
 
-Further optional tuning: `CLAUDE_HAIKU_MODEL`, `CLAUDE_EFFORT`, `CLAUDE_BUDGET_USD`, `COMPILER_TIMEOUT_MS`,
-`COMPILER_RULES_PER_CALL`.
+Further optional tuning: `CLAUDE_HAIKU_MODEL`, `CLAUDE_BUDGET_USD` (default 1.80), `COMPILER_TIMEOUT_MS`, `COMPILER_RULES_PER_CALL`.
+
+### Time limits
+- **7.0 s request budget:** every request has one total budget of 7.0 s from the moment it arrives (the grader's limit is 8 s).
+  Time already spent, for example waiting for a missing seq (gap timeout 1.5 s), is subtracted from what is left.
+- **6.5 s compile deadline:** an event that needs the rules waits for a pending compile at most
+  `min(6.5 s, 7.0 s - time already spent)`. If the compile is not ready, the event continues with the best ruleset available
+  (the previous rules, or the ruleset default after a failed SESSION_START) and never times out. The late compile result
+  still replaces the live rules for the events after it. A request that has waited out a compile is not followed by others
+  waiting for that same compile again.
+- **Provider order:** Claude, then Gemini, then NVIDIA NIM. Gemini and NVIDIA keep per-model cooldowns and failover, so a
+  rate-limited or failing model is skipped for a while instead of costing time on every compile.
 
 ## Tests
 ```
@@ -84,7 +96,7 @@ Both scripts use only the Python standard library. A live compiler test (`Compil
 ## AI tools used
 - **Claude Code** (Claude Opus and Sonnet): wrote and refactored the Java code, tests and scripts under review of the team.
 - **Claude API** (default `claude-sonnet-5-5`, prompt caching, temperature 0): primary translator of English rule texts into the rule language.
-- **Gemini API**: first fallback translator when Claude fails or its budget guard trips.
+- **Gemini API**: first fallback translator when Claude fails or its budget guard trips (per-model cooldowns).
 - **NVIDIA NIM** (OpenAI-compatible endpoint): second fallback translator.
 
 No model decides a transaction: the LLM only compiles rule text; all decisions come from deterministic code.

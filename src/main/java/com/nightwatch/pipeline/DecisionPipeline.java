@@ -20,10 +20,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** Spec §10: the decision pipeline for one valid event, called in seq order under the session lock. */
 public class DecisionPipeline implements EventProcessor {
-    static final long COMPILE_TIMEOUT_MS = 6500; // the compiler's whole-ruleset deadline; HTTP limit is 8 s
+    /** A request waits for a pending compile at most this long (and never beyond its own 7.0 s budget). */
+    public static final long COMPILE_WAIT_MS = 6500;
 
     private final RuleCompiler compiler;
     private final RuleEngine engine;
@@ -36,47 +38,77 @@ public class DecisionPipeline implements EventProcessor {
     }
 
     @Override
-    public Response process(Session s, ObjectNode e, String type) {
+    public Response process(Session s, ObjectNode e, String type, long deadlineNanos) {
         try {
-            return decide(s, e, type);
+            return decide(s, e, type, deadlineNanos);
         } finally {
             // features of later events see this one, whatever it was decided (current event never sees itself)
             s.history.add(HistoryEvent.of(e));
         }
     }
 
-    private Response decide(Session s, ObjectNode e, String type) {
+    private Response decide(Session s, ObjectNode e, String type, long deadlineNanos) {
         switch (type) {
-            case "SESSION_START" -> startCompile(s, e.get("config").get("rules"), null);
-            case "RULES_UPDATE" -> startCompile(s, e.get("rules"), s.ruleset);
+            case "SESSION_START" -> startCompile(s, e.get("config").get("rules"), true);
+            case "RULES_UPDATE" -> startCompile(s, e.get("rules"), false);
             case "ANALYST_VERDICT" -> verdict(s, e);
             default -> {
-                if (EventValidator.isMoney(type)) return money(s, e, type);
+                if (EventValidator.isMoney(type)) return money(s, e, type, deadlineNanos);
             }
         }
         return Response.ack();
     }
 
-    // ---- rulesets: ACK now, compile in the background; never fails ----
+    // ---- rulesets: ACK now, compile in the background; never fails, never blocks past the request budget ----
 
-    private void startCompile(Session s, JsonNode rulesJson, CompletableFuture<CompiledRuleset> previous) {
+    /**
+     * SESSION_START: the ruleset's default is live at once (default only until the compile finishes).
+     * RULES_UPDATE: the previous rules stay live until the new compile finishes. A compile that fails changes
+     * nothing; one that finishes late still replaces the live rules for the events after it.
+     */
+    private void startCompile(Session s, JsonNode rulesJson, boolean first) {
+        long gen = ++s.compileGen;
+        if (first) s.liveRules = StubRuleCompiler.defaultOnly(rulesJson);
         CompletableFuture<CompiledRuleset> f;
         try {
             f = compiler.compile(rulesJson).thenApply(rs -> RulesetJson.applyJsonFields(rs, rulesJson));
         } catch (Throwable t) {
             f = CompletableFuture.failedFuture(t);
         }
-        // On failure: RULES_UPDATE keeps the previous ruleset, SESSION_START uses the default only.
-        s.ruleset = f.orTimeout(COMPILE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                .exceptionally(ex -> previous != null ? previous.join() : StubRuleCompiler.defaultOnly(rulesJson));
+        s.compiling = f.handle((rs, ex) -> {
+            if (ex == null && rs != null) {
+                synchronized (s.rulesLock) {
+                    if (gen > s.appliedGen) { // an older compile finishing after a newer one is ignored
+                        s.appliedGen = gen;
+                        s.liveRules = rs;
+                    }
+                }
+            }
+            return (Void) null;
+        });
     }
 
-    private CompiledRuleset liveRuleset(Session s) {
-        try {
-            return s.ruleset.get(COMPILE_TIMEOUT_MS + 500, TimeUnit.MILLISECONDS);
-        } catch (Exception ex) {
-            return CompiledRuleset.defaultOnly("", Decision.APPROVE, "NONE");
+    /**
+     * The rules for this event. If a compile is still running, wait for it at most
+     * min(6.5 s, time left of this request's 7.0 s budget); then use the best ruleset available.
+     * Once a request has waited out a compile, later requests do not wait for that same compile again.
+     */
+    private CompiledRuleset liveRuleset(Session s, long deadlineNanos) {
+        CompletableFuture<Void> c = s.compiling;
+        if (c != null && !c.isDone() && s.compileGen > s.gaveUpGen) {
+            long gen = s.compileGen;
+            long waitMs = Math.min(COMPILE_WAIT_MS, TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
+            if (waitMs > 0) {
+                try {
+                    c.get(waitMs, TimeUnit.MILLISECONDS);
+                } catch (TimeoutException ex) {
+                    s.gaveUpGen = gen;
+                } catch (Exception ignored) {
+                    // interrupted: fall through with what we have
+                }
+            }
         }
+        return s.liveRules;
     }
 
     // ---- §10.4 analyst verdicts ----
@@ -95,7 +127,7 @@ public class DecisionPipeline implements EventProcessor {
 
     // ---- §10.2 money events ----
 
-    private Response money(Session s, ObjectNode e, String type) {
+    private Response money(Session s, ObjectNode e, String type, long deadlineNanos) {
         Ledger ledger = s.ledger;
         String acct = e.get("account_id").asText();
         long amount = e.get("amount").asLong();
@@ -118,7 +150,7 @@ public class DecisionPipeline implements EventProcessor {
                     "Declined: available balance " + before + " is lower than the amount " + amount + ".");
         }
         // 4. rules
-        RuleResult r = evaluate(s, e, type);
+        RuleResult r = evaluate(s, e, type, deadlineNanos);
         Decision decision = r.decision();
         List<String> reasons = r.reasonCodes();
         String hour = Ledger.hourBucket(e.get("ts").asText());
@@ -146,8 +178,8 @@ public class DecisionPipeline implements EventProcessor {
                 r.factsMap(), explain(decision, reasons, r, capacityExceeded, freeze));
     }
 
-    private RuleResult evaluate(Session s, ObjectNode e, String type) {
-        CompiledRuleset rs = liveRuleset(s);
+    private RuleResult evaluate(Session s, ObjectNode e, String type, long deadlineNanos) {
+        CompiledRuleset rs = liveRuleset(s, deadlineNanos);
         try {
             return engine.evaluate(rs, facts.create(s, e, type));
         } catch (Throwable t) {
