@@ -149,7 +149,11 @@ def main():
     for t in threads:
         t.join()
     worst = sorted(latencies, reverse=True)[:5]
-    print(f"{len(latencies)} requests in {time.time() - t0:.1f}s; slowest:")
+    lat = sorted(x[0] for x in latencies)
+    pct = lambda q: lat[min(len(lat) - 1, int(q * len(lat)))] * 1000
+    print(f"{len(latencies)} requests in {time.time() - t0:.1f}s; p50 {pct(0.5):.0f} ms, p95 {pct(0.95):.0f} ms, "
+          f"max {lat[-1] * 1000:.0f} ms; over 3 s: {sum(1 for x in lat if x >= 3)} "
+          f"(seq 37 waits ~1.5 s by design: gap timeout); slowest:")
     for secs, sid, seq, typ in worst:
         print(f"  {secs * 1000:6.0f} ms  {sid} seq {seq} {typ}")
     if worst and worst[0][0] >= 3:

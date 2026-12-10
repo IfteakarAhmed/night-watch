@@ -102,6 +102,10 @@ def main():
         print(f"{tag} seq {e['seq']:>3} {e['type']:<16} {status} {secs*1000:6.0f} ms")
         for x in diffs:
             print("      " + x)
+    lat = sorted(r[3] for r in results)
+    pct = lambda q: lat[min(len(lat) - 1, int(q * len(lat)))] * 1000
+    print(f"latency p50 {pct(0.5):.0f} ms, p95 {pct(0.95):.0f} ms, max {lat[-1] * 1000:.0f} ms; "
+          f"over 3 s: {sum(1 for x in lat if x >= 3)}")
     print(f"{len(results) - failed}/{len(results)} passed")
     raise SystemExit(1 if failed else 0)
 
