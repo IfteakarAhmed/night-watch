@@ -1,0 +1,140 @@
+package com.nightwatch.rule.compiler;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Claude Messages API over raw HTTP. The system prompt carries cache_control so repeated compiles
+ * only pay cache reads. Spend is tracked process-wide; above the budget the provider turns itself off.
+ *
+ * Note: claude-sonnet-5-5 rejects non-default temperature (HTTP 400), so no temperature is sent to
+ * Claude 5-generation models; determinism comes from the text-hash cache instead.
+ */
+final class ClaudeClient implements LlmClient {
+    private static final Logger log = LoggerFactory.getLogger(ClaudeClient.class);
+    private static final String URL = "https://api.anthropic.com/v1/messages";
+    private static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
+    /** Process-wide spend in micro-dollars (shared by every session). */
+    static final AtomicLong SPENT_MICRO_USD = new AtomicLong();
+    /** Set when the API refused the refusal-fallback beta: later calls go without it. */
+    private static volatile boolean fallbackRejected = false;
+
+    private final String key;
+    private final String model;
+    private final String effort;
+    private final double budgetUsd;
+
+    ClaudeClient(String key, String model, String effort, double budgetUsd) {
+        this.key = key;
+        this.model = model;
+        this.effort = effort;
+        this.budgetUsd = budgetUsd;
+    }
+
+    @Override
+    public String name() {
+        return "claude:" + model;
+    }
+
+    @Override
+    public boolean available() {
+        return key != null && spentUsd() < budgetUsd;
+    }
+
+    static double spentUsd() {
+        return SPENT_MICRO_USD.get() / 1_000_000.0;
+    }
+
+    @Override
+    public Reply complete(String system, List<Message> messages, Duration timeout) throws Exception {
+        long t0 = System.nanoTime();
+        JsonNode resp;
+        try {
+            resp = Http.postJson(URL, headers(), body(system, messages), timeout);
+        } catch (Http.StatusException e) {
+            if (e.status == 400 && !fallbackRejected && (e.body.contains("fallback") || e.body.contains("beta"))) {
+                log.warn("Claude rejected the refusal-fallback beta; retrying without it");
+                fallbackRejected = true;
+                resp = Http.postJson(URL, headers(), body(system, messages), timeout);
+            } else {
+                throw e;
+            }
+        }
+        JsonNode u = resp.path("usage");
+        long in = u.path("input_tokens").asLong();
+        long out = u.path("output_tokens").asLong();
+        long cr = u.path("cache_read_input_tokens").asLong();
+        long cw = u.path("cache_creation_input_tokens").asLong();
+        double cost = Pricing.of(model).cost(in, out, cr, cw);
+        SPENT_MICRO_USD.addAndGet(Math.round(cost * 1_000_000));
+        String stop = resp.path("stop_reason").asText("");
+        if (!stop.equals("end_turn") && !stop.equals("stop_sequence")) {
+            throw new IllegalStateException("Claude stop_reason=" + stop);
+        }
+        StringBuilder text = new StringBuilder();
+        for (JsonNode block : resp.path("content")) {
+            if ("text".equals(block.path("type").asText())) text.append(block.path("text").asText());
+        }
+        return new Reply(text.toString(), cost, in, out, cr, cw, (System.nanoTime() - t0) / 1_000_000);
+    }
+
+    private Map<String, String> headers() {
+        if (fallbackRejected || !model.startsWith("claude-sonnet-5-5")) {
+            return Map.of("x-api-key", key, "anthropic-version", "2023-06-01");
+        }
+        return Map.of("x-api-key", key, "anthropic-version", "2023-06-01", "anthropic-beta", FALLBACK_BETA);
+    }
+
+    private ObjectNode body(String system, List<Message> messages) {
+        ObjectNode b = Http.MAPPER.createObjectNode();
+        b.put("model", model);
+        b.put("max_tokens", 8192);
+        ObjectNode sys = b.putArray("system").addObject();
+        sys.put("type", "text");
+        sys.put("text", system);
+        sys.putObject("cache_control").put("type", "ephemeral");
+        ArrayNode msgs = b.putArray("messages");
+        for (Message m : messages) {
+            ObjectNode o = msgs.addObject();
+            o.put("role", m.role());
+            o.put("content", m.text());
+        }
+        if (isLegacy(model)) {
+            b.put("temperature", 0); // 4.x and older still accept it
+        } else if (model.startsWith("claude-sonnet-5-5")) {
+            b.putObject("thinking").put("type", "between_tools"); // thinking off: fastest translation
+            b.putObject("output_config").put("effort", effort);
+            if (!fallbackRejected) b.put("fallbacks", "default");
+        } else {
+            b.putObject("output_config").put("effort", "low");
+        }
+        return b;
+    }
+
+    private static boolean isLegacy(String model) {
+        return model.contains("-4-") || model.contains("-3-") || model.endsWith("-4") || model.contains("-3.");
+    }
+
+    /** USD per million tokens: input, output, cache read, cache write (5-minute TTL). */
+    record Pricing(double in, double out, double cacheRead, double cacheWrite) {
+        static Pricing of(String model) {
+            if (model.startsWith("claude-sonnet-5-5")) return new Pricing(2.00, 10.00, 0.10, 2.50);
+            if (model.startsWith("claude-sonnet")) return new Pricing(3.00, 15.00, 0.30, 3.75);
+            if (model.startsWith("claude-haiku-5-5")) return new Pricing(0.10, 0.50, 0.01, 0.125);
+            if (model.startsWith("claude-haiku")) return new Pricing(1.00, 5.00, 0.10, 1.25);
+            if (model.startsWith("claude-opus-5-5")) return new Pricing(4.00, 20.00, 0.20, 5.00);
+            return new Pricing(10.00, 50.00, 1.00, 12.50); // unknown: assume the most expensive tier
+        }
+
+        double cost(long inTok, long outTok, long readTok, long writeTok) {
+            return (inTok * in + outTok * out + readTok * cacheRead + writeTok * cacheWrite) / 1_000_000.0;
+        }
+    }
+}

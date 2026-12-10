@@ -134,9 +134,9 @@ public final class EventValidator {
         str(req(c, "id"));
         oneOf(req(c, "segment"), SEGMENTS);
         oneOf(req(c, "age_band"), AGE_BANDS);
-        nonNegative(req(c, "account_age_days"));
-        nonNegative(req(c, "last_active_days"));
-        nonNegative(req(c, "avg_monthly_out"));
+        integer(req(c, "account_age_days"));
+        integer(req(c, "last_active_days"));
+        integer(req(c, "avg_monthly_out"));
         str(req(c, "home_geo"));
     }
 
@@ -151,19 +151,17 @@ public final class EventValidator {
         if (!fs.isNull()) date(fs);
     }
 
+    /** Only what is needed to run the night (§7.7): capacity, gap timeout, accounts, rules. */
     private static void config(JsonNode c) {
         obj(c);
-        timestamp(req(c, "night_start"));
-        timestamp(req(c, "night_end"));
-        nonNegative(req(c, "hold_capacity_per_hour"));
-        nonNegative(req(c, "gap_timeout_ms"));
+        integer(req(c, "hold_capacity_per_hour"));
+        integer(req(c, "gap_timeout_ms"));
         JsonNode accounts = req(c, "accounts");
         if (!accounts.isArray()) throw bad(INVALID);
         for (JsonNode a : accounts) {
             obj(a);
             str(req(a, "account_id"));
-            str(req(a, "customer_id"));
-            nonNegative(req(a, "balance"));
+            integer(req(a, "balance"));
         }
         obj(req(c, "rules"));
     }
@@ -181,11 +179,6 @@ public final class EventValidator {
     private static void str(JsonNode v) { if (!v.isTextual()) throw bad(INVALID); }
 
     private static void integer(JsonNode v) { if (!v.isIntegralNumber()) throw bad(INVALID); }
-
-    private static void nonNegative(JsonNode v) {
-        integer(v);
-        if (v.bigIntegerValue().signum() < 0) throw bad(INVALID);
-    }
 
     private static void positive(JsonNode v) {
         integer(v);

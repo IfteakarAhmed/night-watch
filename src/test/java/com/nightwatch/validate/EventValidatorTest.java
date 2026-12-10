@@ -83,7 +83,6 @@ class EventValidatorTest {
         broken("INVALID_FIELD", login("S", 2), e -> e.put("received_at", "2026-12-10T23:02:00.5+06:00"));
         broken("INVALID_FIELD", login("S", 2), e -> ((ObjectNode) e.get("customer")).put("segment", "salaried"));
         broken("INVALID_FIELD", login("S", 2), e -> ((ObjectNode) e.get("customer")).put("age_band", "60"));
-        broken("INVALID_FIELD", login("S", 2), e -> ((ObjectNode) e.get("customer")).put("avg_monthly_out", -1));
         broken("INVALID_FIELD", login("S", 2), e -> ((ObjectNode) e.get("customer")).put("account_age_days", 1.5));
         broken("INVALID_FIELD", cardTxn("S", 2), e -> e.put("entry_mode", "ATM"));
         broken("INVALID_FIELD", verdict("S", 2), e -> e.put("verdict", "MAYBE"));
@@ -99,9 +98,12 @@ class EventValidatorTest {
         t3.putNull("memo");
         ((ObjectNode) t3.get("counterparty")).put("first_seen", "2024-02-29");
         assertEquals(200, send(t3).status());
+        ObjectNode neg = login("S", 5);
+        ((ObjectNode) neg.get("customer")).put("avg_monthly_out", -1); // not forbidden by the spec
         ObjectNode l = login("S", 4);
         l.put("extra_unknown_field", 123);
         assertEquals(200, send(l).status());
+        assertEquals(200, send(neg).status());
     }
 
     @Test

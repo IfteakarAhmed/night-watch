@@ -9,6 +9,11 @@ import java.util.concurrent.CompletableFuture;
 public class StubRuleCompiler implements RuleCompiler {
     @Override
     public CompletableFuture<CompiledRuleset> compile(JsonNode rulesetJson) {
+        return CompletableFuture.completedFuture(defaultOnly(rulesetJson));
+    }
+
+    /** The ruleset's version and default with no rules (also the fallback when compilation fails). */
+    public static CompiledRuleset defaultOnly(JsonNode rulesetJson) {
         String version = rulesetJson.path("version").asText("");
         JsonNode def = rulesetJson.path("default");
         Decision d = Decision.APPROVE;
@@ -17,7 +22,6 @@ public class StubRuleCompiler implements RuleCompiler {
         } catch (IllegalArgumentException ignored) {
             // keep APPROVE
         }
-        String reason = def.path("reason").asText("NONE");
-        return CompletableFuture.completedFuture(CompiledRuleset.defaultOnly(version, d, reason));
+        return CompiledRuleset.defaultOnly(version, d, def.path("reason").asText("NONE"));
     }
 }

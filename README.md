@@ -20,7 +20,17 @@ See CLAUDE.md package layout (`com.nightwatch.*`). _TODO: fill in._
 Claude Code, Claude API, Gemini API, NVIDIA NIM.
 
 ## Assumptions
-_TODO._
+Validation (a false 400 on a valid event costs more than a missed invalid one, so only checks the spec states):
+- Checked: required fields present and non-null, JSON type (integer = integral JSON number, so `15000.0` and `true` are invalid), enums, `amount` > 0, `seq` >= 1, timestamp format `YYYY-MM-DDTHH:MM:SS+06:00` that is also a real date-time, `first_seen` null or a real `YYYY-MM-DD` date, known type / session / account.
+- Not checked: signs of `account_age_days`, `last_active_days`, `avg_monthly_out`, `balance`, `hold_capacity_per_hour`, `gap_timeout_ms`; `night_start`, `night_end` and `accounts[].customer_id` (not needed to run the night); empty strings; ruleset contents (the spec says rulesets are always well-formed).
+- `seq` larger than 2^62 is treated as INVALID_FIELD (cannot happen in a real night).
+- SESSION_START config needs `hold_capacity_per_hour`, `gap_timeout_ms` (integers), `accounts` (array of objects with string `account_id`, integer `balance`) and `rules` (object).
+
+Pipeline / ordering:
+- If processing an event crashes or a request waits over 7.5 s, the answer is a 200 fallback (ACK, or APPROVE for money) instead of a 5xx.
+- Ruleset compilation runs in the background with a 6 s limit; on failure SESSION_START falls back to the default-only ruleset and RULES_UPDATE keeps the previous ruleset. 422 is never returned.
+- Hold capacity hour = the date and hour of the event's own `ts` (already Dhaka time).
+- ANALYST_VERDICT FRAUD on any processed TRANSFER (whatever its decision) marks its `counterparty.account_id` as a confirmed fraudster; LEGIT never does.
 
 ## Deployed commit
 _TODO._
