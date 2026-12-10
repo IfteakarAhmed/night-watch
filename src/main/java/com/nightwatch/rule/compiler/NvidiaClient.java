@@ -6,21 +6,38 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /** NVIDIA NIM, OpenAI-compatible chat completions (last fallback). */
 final class NvidiaClient implements LlmClient {
     private static final String URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+    private static final ExecutorService DISCOVERY = Executors.newVirtualThreadPerTaskExecutor();
     private final String key;
-    private final String model;
+    private final CompletableFuture<String> model;
 
+    /** model null: auto-discovered in the background from the provider's model list. */
     NvidiaClient(String key, String model) {
         this.key = key;
-        this.model = model;
+        this.model = model != null || key == null
+                ? CompletableFuture.completedFuture(model == null ? ModelDiscovery.NVIDIA_DEFAULT : model)
+                : CompletableFuture.supplyAsync(() -> ModelDiscovery.nvidia(key), DISCOVERY);
+    }
+
+    /** The model in use; waits for discovery at most {@code wait}, then uses the default. */
+    String model(Duration wait) {
+        try {
+            return model.get(wait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            return ModelDiscovery.NVIDIA_DEFAULT;
+        }
     }
 
     @Override
     public String name() {
-        return "nvidia:" + model;
+        return "nvidia:" + model.getNow("auto");
     }
 
     @Override
@@ -32,7 +49,7 @@ final class NvidiaClient implements LlmClient {
     public Reply complete(String system, List<Message> messages, Duration timeout) throws Exception {
         long t0 = System.nanoTime();
         ObjectNode b = Http.MAPPER.createObjectNode();
-        b.put("model", model);
+        b.put("model", model(timeout));
         b.put("temperature", 0);
         b.put("max_tokens", 8192);
         ArrayNode msgs = b.putArray("messages");

@@ -35,9 +35,14 @@ class CompilerLiveTest {
             default -> LlmRuleCompiler.providers(cfg).stream().filter(c -> c instanceof ClaudeClient).toList();
         };
         assumeTrue(clients.stream().anyMatch(LlmClient::available), "no key for LIVE_PROVIDER=" + which + ": live compile skipped");
+        for (LlmClient c : clients) { // let model auto-discovery finish so the run uses the selected model
+            if (c instanceof GeminiClient g) System.out.println("  Gemini model: " + g.model(java.time.Duration.ofSeconds(60)));
+            if (c instanceof NvidiaClient n) System.out.println("  NVIDIA model: " + n.model(java.time.Duration.ofSeconds(60)));
+        }
 
         List<String> calls = java.util.Collections.synchronizedList(new ArrayList<>());
-        clients = clients.stream().<LlmClient>map(c -> new Recording(c, calls)).toList();
+        List<LlmClient.Reply> claudeReplies = java.util.Collections.synchronizedList(new ArrayList<>());
+        clients = clients.stream().<LlmClient>map(c -> new Recording(c, calls, claudeReplies)).toList();
         LlmRuleCompiler compiler = new LlmRuleCompiler(clients, new CompileCache(), cfg.callTimeout(), cfg.rulesPerCall());
         List<CompilerCases.Case> cases = CompilerCases.load();
         int size = Integer.parseInt(System.getenv().getOrDefault("LIVE_RULESET_SIZE", "4"));
@@ -48,10 +53,15 @@ class CompilerLiveTest {
             List<CompilerCases.Case> part = cases.subList(from, Math.min(cases.size(), from + size));
             double c0 = ClaudeClient.spentUsd();
             long t0 = System.nanoTime();
-            CompiledRuleset rs = compiler.compile(ruleset("LIVE-" + n, part)).get();
+            CompiledRuleset rs = null;
+            try {
+                rs = compiler.compile(ruleset("LIVE-" + n, part)).get();
+            } catch (Exception e) { // nothing compiled: every case of this ruleset is reported as NOT COMPILED
+                System.out.println("  ruleset " + n + " failed: " + e.getMessage());
+            }
             timing.add(String.format("ruleset %d (%d rules): %d ms, $%.5f", n, part.size(),
                     (System.nanoTime() - t0) / 1_000_000, ClaudeClient.spentUsd() - c0));
-            rs.rules().forEach(r -> got.put(r.id(), r));
+            if (rs != null) rs.rules().forEach(r -> got.put(r.id(), r));
         }
         double spent = ClaudeClient.spentUsd() - before;
 
@@ -77,11 +87,19 @@ class CompilerLiveTest {
                 timing.size(), spent / timing.size());
         System.out.println("  " + (cases.size() - failures.size()) + "/" + cases.size() + " cases exact");
         failures.forEach(f -> System.out.println("  FAIL " + f));
+        if (!claudeReplies.isEmpty()) {
+            long prompt = claudeReplies.stream().mapToLong(r -> Math.max(r.cacheReadTokens(), r.cacheWriteTokens())).max().orElse(0);
+            long in = Math.round(claudeReplies.stream().mapToLong(LlmClient.Reply::inputTokens).average().orElse(0));
+            long out = Math.round(claudeReplies.stream().mapToLong(LlmClient.Reply::outputTokens).average().orElse(0));
+            System.out.println("  Estimated cost per ruleset by cache TTL (measured token averages):");
+            System.out.println("  " + ClaudeClient.Pricing.of(cfg.claudeModel()).estimate(cfg.claudeModel(), prompt, in, out)
+                    .replace("\n", "\n  "));
+        }
         assertTrue(failures.isEmpty(), failures.size() + " case(s) mistranslated");
     }
 
     /** Records latency and token usage of every provider call (failed calls too). */
-    private record Recording(LlmClient inner, List<String> log) implements LlmClient {
+    private record Recording(LlmClient inner, List<String> log, List<LlmClient.Reply> claudeReplies) implements LlmClient {
         @Override
         public String name() {
             return inner.name();
@@ -97,6 +115,7 @@ class CompilerLiveTest {
             long t0 = System.nanoTime();
             try {
                 Reply r = inner.complete(system, messages, timeout);
+                if (inner instanceof ClaudeClient) claudeReplies.add(r);
                 log.add(String.format("%s %d ms in=%d cacheRead=%d cacheWrite=%d out=%d $%.5f%s", name(), r.millis(),
                         r.inputTokens(), r.cacheReadTokens(), r.cacheWriteTokens(), r.outputTokens(), r.costUsd(),
                         messages.size() > 1 ? " (corrective retry)" : ""));

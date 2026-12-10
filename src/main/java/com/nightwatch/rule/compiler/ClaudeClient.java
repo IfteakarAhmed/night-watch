@@ -28,6 +28,8 @@ final class ClaudeClient implements LlmClient {
      * this model): later calls send only model, max_tokens, system and messages.
      */
     private static volatile boolean minimal = false;
+    /** Set if the API refuses {"ttl":"1h"} on cache_control: later calls use the default 5-minute TTL. */
+    private static volatile boolean ttl1hRejected = false;
 
     private final String key;
     private final String model;
@@ -71,16 +73,22 @@ final class ClaudeClient implements LlmClient {
     @Override
     public Reply complete(String system, List<Message> messages, Duration timeout) throws Exception {
         long t0 = System.nanoTime();
-        JsonNode resp;
-        try {
-            resp = Http.postJson(URL, headers(), body(system, messages), timeout);
-        } catch (Http.StatusException e) {
-            if (e.status == 400 && !minimal) {
-                log.warn("Claude rejected the full request ({}); retrying with a minimal one", e.getMessage());
-                minimal = true;
+        JsonNode resp = null;
+        for (int attempt = 0; resp == null; attempt++) {
+            boolean usedLongTtl = !ttl1hRejected;
+            try {
                 resp = Http.postJson(URL, headers(), body(system, messages), timeout);
-            } else {
-                throw e;
+            } catch (Http.StatusException e) {
+                if (e.status != 400 || attempt >= 2) throw e;
+                if (usedLongTtl && (e.body.contains("ttl") || e.body.contains("cache_control"))) {
+                    log.warn("Claude rejected the 1-hour cache TTL ({}); using the default 5 minutes", e.getMessage());
+                    ttl1hRejected = true;
+                } else if (!minimal) {
+                    log.warn("Claude rejected the full request ({}); retrying with a minimal one", e.getMessage());
+                    minimal = true;
+                } else {
+                    throw e;
+                }
             }
         }
         JsonNode u = resp.path("usage");
@@ -88,7 +96,11 @@ final class ClaudeClient implements LlmClient {
         long out = u.path("output_tokens").asLong();
         long cr = u.path("cache_read_input_tokens").asLong();
         long cw = u.path("cache_creation_input_tokens").asLong();
-        double cost = Pricing.of(model).cost(in, out, cr, cw);
+        JsonNode split = u.path("cache_creation");
+        long cw1h = split.has("ephemeral_1h_input_tokens") || split.has("ephemeral_5m_input_tokens")
+                ? split.path("ephemeral_1h_input_tokens").asLong()
+                : (ttl1hRejected ? 0 : cw);
+        double cost = Pricing.of(model).cost(in, out, cr, cw - cw1h, cw1h);
         SPENT_MICRO_USD.addAndGet(Math.round(cost * 1_000_000));
         String stop = resp.path("stop_reason").asText("");
         if (!stop.equals("end_turn") && !stop.equals("stop_sequence")) {
@@ -115,7 +127,9 @@ final class ClaudeClient implements LlmClient {
         ObjectNode sys = b.putArray("system").addObject();
         sys.put("type", "text");
         sys.put("text", system);
-        sys.putObject("cache_control").put("type", "ephemeral");
+        ObjectNode cc = sys.putObject("cache_control");
+        cc.put("type", "ephemeral");
+        if (!ttl1hRejected) cc.put("ttl", "1h"); // rulesets can be > 5 min apart; 1h keeps the prompt cached
         ArrayNode msgs = b.putArray("messages");
         for (Message m : messages) {
             ObjectNode o = msgs.addObject();
@@ -153,8 +167,27 @@ final class ClaudeClient implements LlmClient {
             return new Pricing(10.00, 50.00, 1.00, 12.50); // unknown: assume the most expensive tier
         }
 
-        double cost(long inTok, long outTok, long readTok, long writeTok) {
-            return (inTok * in + outTok * out + readTok * cacheRead + writeTok * cacheWrite) / 1_000_000.0;
+        /** A 1-hour cache write costs 2x the input price (a 5-minute one 1.25x, {@link #cacheWrite}). */
+        double cost(long inTok, long outTok, long readTok, long write5mTok, long write1hTok) {
+            return (inTok * in + outTok * out + readTok * cacheRead + write5mTok * cacheWrite + write1hTok * 2 * in)
+                    / 1_000_000.0;
+        }
+
+        /**
+         * Estimated $ per ruleset call for a prompt of {@code promptTok} cached tokens plus {@code inTok}
+         * fresh input and {@code outTok} output, by cache TTL and gap between compiles.
+         */
+        String estimate(String model, long promptTok, long inTok, long outTok) {
+            double hit = cost(inTok, outTok, promptTok, 0, 0);
+            double miss5m = cost(inTok, outTok, 0, promptTok, 0);
+            double miss1h = cost(inTok, outTok, 0, 0, promptTok);
+            return String.format(
+                    "%s, prompt %d cached tokens, ~%d in / ~%d out per ruleset:%n"
+                    + "  calls < 5 min apart : 5m TTL $%.5f | 1h TTL $%.5f (cache hit either way)%n"
+                    + "  calls 5-60 min apart: 5m TTL $%.5f (re-write each time) | 1h TTL $%.5f (hit)%n"
+                    + "  calls > 60 min apart: 5m TTL $%.5f | 1h TTL $%.5f (re-write at 2x)%n"
+                    + "  first call of a cold cache: 5m TTL $%.5f | 1h TTL $%.5f",
+                    model, promptTok, inTok, outTok, hit, hit, miss5m, hit, miss5m, miss1h, miss5m, miss1h);
         }
     }
 }

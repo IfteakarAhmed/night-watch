@@ -25,8 +25,8 @@ public record CompilerConfig(
                 blankToNull(env.get("GEMINI_API_KEY")),
                 blankToNull(env.get("NVIDIA_API_KEY")),
                 env.getOrDefault("CLAUDE_MODEL", "claude-sonnet-5-5"),
-                env.getOrDefault("GEMINI_MODEL", "gemini-2.5-flash"),
-                env.getOrDefault("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"),
+                blankToNull(env.get("GEMINI_MODEL")), // null: auto-discover
+                blankToNull(env.get("NVIDIA_MODEL")), // null: auto-discover
                 env.getOrDefault("CLAUDE_EFFORT", "medium"),
                 Duration.ofMillis(Long.parseLong(env.getOrDefault("COMPILER_TIMEOUT_MS", "5000"))),
                 Integer.parseInt(env.getOrDefault("COMPILER_RULES_PER_CALL", "4")),

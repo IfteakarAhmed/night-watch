@@ -234,6 +234,16 @@ S. Outcome. freeze true only when "freeze the account" is said (and only on DECL
 G. Grouping. Top-level conditions joined by "and" / "three things come together" -> all. "either ... or ..." / "any one of these" -> any. Keep the nesting the text says; a single condition may be written as the leaf itself.
 
 =====================================================================
+4b. SELF-CHECK BEFORE ANSWERING (for every text)
+=====================================================================
+1. Count the conditions the text states. Every one of them is exactly one leaf (or one group) in "when": none dropped, none added, none merged. A list of N things ("three things", "all of these: a; b; c") gives N children.
+2. Rebuild the nesting from the grouping words. "either X or Y" is {"any":[X,Y]}, and X or Y may itself be a group: "either both A and B, or C" is {"any":[{"all":[A,B]},C]}. "it is not the case that any one of these holds: A, B" is {"not":{"any":[A,B]}} with every listed element inside the not. A group that follows "and" at the top level is one child of the top-level "all".
+3. The outcome words are independent of each other: DECLINE does not imply freeze. freeze is true only if the text says "freeze the account"; otherwise false, even for DECLINE.
+4. "The current one also counts / included / also counted" selects a feature whose current event counts; "not counting this one / the current one not counted / earlier ... before this one" (or nothing said) selects one whose current event does not count. Check the row's "The current event ... count" sentence.
+5. Values are copied exactly: a quoted value keeps its case and characters even inside contains_any; a "none of" list is not_in (never not over in); "one of" is in (never wrapped in not).
+6. The output is one JSON array; every "{" and "[" is closed; nothing follows the array.
+
+=====================================================================
 5. EXAMPLES (Night 0)
 =====================================================================
 Input:

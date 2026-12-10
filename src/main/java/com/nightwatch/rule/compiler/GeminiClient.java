@@ -6,20 +6,37 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /** Google Gemini generateContent (first fallback). Asks for JSON output at temperature 0. */
 final class GeminiClient implements LlmClient {
+    private static final ExecutorService DISCOVERY = Executors.newVirtualThreadPerTaskExecutor();
     private final String key;
-    private final String model;
+    private final CompletableFuture<String> model;
 
+    /** model null: auto-discovered in the background from the provider's model list. */
     GeminiClient(String key, String model) {
         this.key = key;
-        this.model = model;
+        this.model = model != null || key == null
+                ? CompletableFuture.completedFuture(model == null ? ModelDiscovery.GEMINI_DEFAULT : model)
+                : CompletableFuture.supplyAsync(() -> ModelDiscovery.gemini(key), DISCOVERY);
+    }
+
+    /** The model in use; waits for discovery at most {@code wait}, then uses the default. */
+    String model(Duration wait) {
+        try {
+            return model.get(wait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            return ModelDiscovery.GEMINI_DEFAULT;
+        }
     }
 
     @Override
     public String name() {
-        return "gemini:" + model;
+        return "gemini:" + model.getNow("auto");
     }
 
     @Override
@@ -30,6 +47,7 @@ final class GeminiClient implements LlmClient {
     @Override
     public Reply complete(String system, List<Message> messages, Duration timeout) throws Exception {
         long t0 = System.nanoTime();
+        String model = model(timeout);
         ObjectNode b = Http.MAPPER.createObjectNode();
         b.putObject("systemInstruction").putArray("parts").addObject().put("text", system);
         ArrayNode contents = b.putArray("contents");
