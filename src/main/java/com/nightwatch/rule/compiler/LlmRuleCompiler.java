@@ -107,7 +107,9 @@ public class LlmRuleCompiler implements RuleCompiler {
         rs.put("version", "WARMUP");
         rs.putObject("default").put("decision", "APPROVE").put("reason", "NONE");
         rs.putArray("rules").addObject().put("id", "W-1").put("priority", 1).put("enabled", true).put("text", WARMUP_TEXT);
-        return compile(rs).whenComplete((r, e) -> log.info("compiler warm-up {}", e == null ? "done" : "failed: " + e));
+        // Claude only: the warm-up must never spend the fallbacks' quota (Gemini: 20 requests/model/day)
+        List<LlmClient> claude = clients.stream().filter(c -> c instanceof ClaudeClient).toList();
+        return new LlmRuleCompiler(claude, cache, callTimeout, rulesPerCall).compile(rs).whenComplete((r, e) -> log.info("compiler warm-up {}", e == null ? "done" : "failed: " + e));
     }
 
     LlmRuleCompiler(List<LlmClient> clients, CompileCache cache, Duration callTimeout, int rulesPerCall) {

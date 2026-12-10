@@ -28,15 +28,18 @@ import org.slf4j.LoggerFactory;
  * within the same call deadline. Only after 3 different models fail in a row is the whole provider marked
  * unavailable (for 60 s), so the compiler moves on to the next provider.
  *
- * <p>Ranking (GEMINI_MODEL not set): a background job lists the flash models and sends each a tiny probe at
- * startup and every 30 minutes (never per compile). Models that answered 200 come first, fastest first; the
- * others follow, newest first. GEMINI_MODEL pins a single model.
+ * <p>Quota protection (free tier: 20 generate requests per model per day). Gemini is only reached when Claude
+ * failed (it comes after Claude in the chain). The model list comes from ListModels (not a generate request) at
+ * startup and every 30 minutes. Which models work is learned only from real compiles: a model that answered a
+ * real compile ranks first next time; version number is only a tie-break. The single generate request outside
+ * a real compile is ONE tiny probe at startup on the top candidate; none on the others, none after a cool-down.
+ * GEMINI_MODEL pins a single model.
  */
 final class GeminiClient implements LlmClient {
     private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
     static final Duration COOL_DOWN = Duration.ofSeconds(60);
     static final int FAILED_MODELS_BEFORE_DOWN = 3;
-    private static final Duration REPROBE = Duration.ofMinutes(30);
+    private static final Duration RELIST = Duration.ofMinutes(30);
     private static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "gemini-probe");
         t.setDaemon(true);
@@ -48,8 +51,19 @@ final class GeminiClient implements LlmClient {
         JsonNode post(String model, JsonNode body, Duration timeout) throws Exception;
     }
 
+    /** ListModels: the flash candidates of the key's catalogue (no generate request). */
+    interface Lister {
+        List<String> list() throws Exception;
+    }
+
     private final boolean hasKey;
     private final Transport transport;
+    private final Lister lister;
+    private final boolean pinned;
+    private volatile List<String> catalogue = List.of();
+    /** nanoTime of each model's last 200 (real compile, or the one startup probe). */
+    private final Map<String, Long> lastOk = new ConcurrentHashMap<>();
+    private final Set<String> notFound = ConcurrentHashMap.newKeySet();
     private volatile List<String> ranking;
     private final CompletableFuture<Void> firstRanking = new CompletableFuture<>();
     private final Map<String, Long> coolUntil = new ConcurrentHashMap<>();
@@ -57,27 +71,34 @@ final class GeminiClient implements LlmClient {
     private final Set<String> noThinking = ConcurrentHashMap.newKeySet();
     private volatile long downUntil = System.nanoTime();
 
-    /** model null: ranked by background probes; otherwise only that model is used. */
+    /** model null: ranked from ListModels + real compiles; otherwise only that model is used. */
     GeminiClient(String key, String model) {
-        this.hasKey = key != null;
-        this.transport = (m, body, timeout) -> Http.postJson(
-                "https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent",
-                Map.of("x-goog-api-key", key), body, timeout);
-        if (key == null || model != null) {
-            ranking = model == null ? List.of() : List.of(model);
-            firstRanking.complete(null);
-        } else {
-            ranking = List.of();
-            SCHEDULER.scheduleWithFixedDelay(() -> reprobe(key), 0, REPROBE.toMinutes(), TimeUnit.MINUTES);
-        }
+        this(key == null ? null : (m, body, timeout) -> Http.postJson(
+                        "https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent",
+                        Map.of("x-goog-api-key", key), body, timeout),
+                key == null ? null : () -> ModelDiscovery.geminiCandidates(key),
+                model, key != null && model == null);
     }
 
-    /** For tests: a fixed ranking over a fake transport. */
+    /** For tests: a fixed ranking over a fake transport (no listing, no probe). */
     GeminiClient(Transport transport, List<String> ranking) {
-        this.hasKey = true;
-        this.transport = transport;
+        this(transport, null, null, false);
         this.ranking = List.copyOf(ranking);
-        firstRanking.complete(null);
+    }
+
+    /** schedule: run the startup round (list + one probe) now and re-list every 30 minutes in the background. */
+    GeminiClient(Transport transport, Lister lister, String pinnedModel, boolean schedule) {
+        this.hasKey = transport != null;
+        this.transport = transport;
+        this.lister = lister;
+        this.pinned = pinnedModel != null;
+        this.ranking = pinnedModel == null ? List.of() : List.of(pinnedModel);
+        if (schedule && lister != null) {
+            SCHEDULER.execute(this::startup);
+            SCHEDULER.scheduleWithFixedDelay(this::relist, RELIST.toMinutes(), RELIST.toMinutes(), TimeUnit.MINUTES);
+        } else {
+            firstRanking.complete(null);
+        }
     }
 
     /** The current ranking, waiting at most {@code wait} for the first probe round. */
@@ -120,10 +141,13 @@ final class GeminiClient implements LlmClient {
                 synchronized (failedInARow) {
                     failedInARow.clear();
                 }
+                learned(m, true);
                 return r;
             } catch (Exception e) {
                 if (!modelTrouble(e)) throw e; // e.g. 400: the compiler decides (retry / next provider)
                 last = e;
+                if (e instanceof Http.StatusException se && se.status == 404) notFound.add(m);
+                learned(m, false);
                 coolUntil.put(m, System.nanoTime() + COOL_DOWN.toNanos());
                 log.warn("Gemini model {} cooling for {} s: {}", m, COOL_DOWN.toSeconds(), e.toString());
                 synchronized (failedInARow) {
@@ -189,53 +213,70 @@ final class GeminiClient implements LlmClient {
         return true;
     }
 
-    // ---------- background ranking ----------
+    // ---------- ranking: ListModels + what real compiles taught us ----------
 
-    record Probe(String model, int status, long ms) {}
-
-    private void reprobe(String key) {
+    /** Startup: list the models, then ONE tiny generate probe on the top candidate only. */
+    void startup() {
         try {
-            List<String> candidates = ModelDiscovery.geminiCandidates(key);
-            var exec = Executors.newVirtualThreadPerTaskExecutor();
-            List<CompletableFuture<Probe>> futures = new ArrayList<>();
-            for (String m : candidates) futures.add(CompletableFuture.supplyAsync(() -> probe(m), exec));
-            List<Probe> probes = futures.stream().map(CompletableFuture::join).toList();
-            ranking = rank(probes);
-            log.info("Gemini ranking {} from probes {}", ranking, probes);
-        } catch (Exception e) {
-            log.warn("Gemini probe round failed: {}", e.toString());
+            relist();
+            List<String> r = ranking;
+            if (!r.isEmpty()) probeOnce(r.get(0));
         } finally {
             firstRanking.complete(null);
         }
     }
 
-    private Probe probe(String model) {
+    /** ListModels only (no generate request); keeps what real compiles taught us. */
+    void relist() {
+        if (lister == null || pinned) return;
+        try {
+            catalogue = List.copyOf(lister.list());
+            notFound.clear(); // a fresh catalogue: forget old 404s
+            rerank();
+            log.info("Gemini models {} (ranking {})", catalogue, ranking);
+        } catch (Exception e) {
+            log.warn("Gemini ListModels failed: {}", e.toString());
+        }
+    }
+
+    private void probeOnce(String model) {
         ObjectNode b = Http.MAPPER.createObjectNode();
         b.putArray("contents").addObject().put("role", "user").putArray("parts").addObject().put("text", "Reply with: ok");
         ObjectNode gen = b.putObject("generationConfig");
         gen.put("maxOutputTokens", 16);
         setThinking(gen, model);
-        long t0 = System.nanoTime();
-        int status;
         try {
             transport.post(model, b, Duration.ofSeconds(15));
-            status = 200;
-        } catch (Http.StatusException e) {
-            status = e.status;
+            learned(model, true);
         } catch (Exception e) {
-            status = 0; // timeout / network
+            if (e instanceof Http.StatusException se && se.status == 404) notFound.add(model);
+            coolUntil.put(model, System.nanoTime() + COOL_DOWN.toNanos());
+            learned(model, false);
+            log.info("Gemini startup probe of {} failed: {}", model, e.toString());
         }
-        return new Probe(model, status, (System.nanoTime() - t0) / 1_000_000);
     }
 
-    /** 200s first (fastest first), then the rest except not-found ones (newest first as a tie-breaker). */
-    static List<String> rank(List<Probe> probes) {
-        List<String> out = new ArrayList<>();
-        probes.stream().filter(p -> p.status() == 200).sorted(Comparator.comparingLong(Probe::ms))
-                .forEach(p -> out.add(p.model()));
-        probes.stream().filter(p -> p.status() != 200 && p.status() != 404)
-                .sorted(Comparator.comparing((Probe p) -> ModelDiscovery.versionKey(p.model())).reversed())
-                .forEach(p -> out.add(p.model()));
-        return out;
+    private void learned(String model, boolean ok) {
+        if (ok) lastOk.put(model, System.nanoTime());
+        else lastOk.remove(model);
+        if (!pinned && lister != null) rerank();
+    }
+
+    private void rerank() {
+        ranking = rank(catalogue, lastOk, notFound);
+    }
+
+    /** Models that answered a real compile first (latest success first), then the rest newest first. */
+    static List<String> rank(List<String> catalogue, Map<String, Long> lastOk, Set<String> notFound) {
+        Comparator<String> byVersion = Comparator.comparing(ModelDiscovery::versionKey).reversed();
+        List<String> worked = new ArrayList<>(), rest = new ArrayList<>();
+        for (String m : catalogue) {
+            if (notFound.contains(m)) continue;
+            (lastOk.containsKey(m) ? worked : rest).add(m);
+        }
+        worked.sort(Comparator.comparing((String m) -> lastOk.get(m)).reversed());
+        rest.sort(byVersion);
+        worked.addAll(rest);
+        return worked;
     }
 }

@@ -69,13 +69,49 @@ class GeminiFailoverTest {
     }
 
     @Test
-    void rankingPutsProbeSuccessesFirstFastestFirstNotByVersionAlone() {
-        List<String> r = GeminiClient.rank(List.of(
-                new GeminiClient.Probe("gemini-3.8-flash", 503, 300),
-                new GeminiClient.Probe("gemini-3.5-flash", 200, 900),
-                new GeminiClient.Probe("gemini-3.6-flash", 200, 400),
-                new GeminiClient.Probe("gemini-2.5-flash", 404, 100),
-                new GeminiClient.Probe("gemini-3.7-flash", 503, 300)));
-        assertEquals(List.of("gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.7-flash"), r);
+    void idleClientSendsNoGenerateRequestsBeyondTheOneStartupProbe() {
+        List<String> calls = new ArrayList<>();
+        int[] lists = {0};
+        GeminiClient g = new GeminiClient(fake(Set.of(), calls), () -> {
+            lists[0]++;
+            return List.of("gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash");
+        }, null, false);
+        g.startup();
+        assertEquals(List.of("gemini-3.8-flash"), calls, "one tiny probe, on the top candidate only");
+        calls.clear();
+        for (int i = 0; i < 48; i++) g.relist(); // a day of 30-minute refreshes while idle
+        assertEquals(49, lists[0], "ListModels is what refreshes the catalogue");
+        assertEquals(0, calls.size(), "0 generate requests while idle");
+    }
+
+    @Test
+    void failedStartupProbeCoolsThatModelButProbesNoOther() {
+        List<String> calls = new ArrayList<>();
+        GeminiClient g = new GeminiClient(fake(Set.of("gemini-3.8-flash"), calls),
+                () -> List.of("gemini-3.8-flash", "gemini-3.6-flash"), null, false);
+        g.startup();
+        assertEquals(List.of("gemini-3.8-flash"), calls);
+        assertTrue(g.cooling("gemini-3.8-flash"));
+    }
+
+    @Test
+    void aModelThatAnsweredARealCompileRanksFirstNextTime() throws Exception {
+        List<String> calls = new ArrayList<>();
+        GeminiClient g = new GeminiClient(fake(Set.of("gemini-3.8-flash"), calls),
+                () -> List.of("gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.6-flash"), null, false);
+        g.relist(); // no probe at all here
+        assertEquals(List.of("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"), g.ranking(Duration.ZERO),
+                "nothing learned yet: version is the tie-break");
+        assertEquals("from gemini-3.6-flash", g.complete("sys", MSG, T).text()); // 3.8 503s, 3.6 answers
+        assertEquals("gemini-3.6-flash", g.ranking(Duration.ZERO).get(0), "the model that worked ranks first");
+        g.relist();
+        assertEquals("gemini-3.6-flash", g.ranking(Duration.ZERO).get(0), "re-listing keeps what was learned");
+    }
+
+    @Test
+    void rankingIgnoresNotFoundAndPrefersLatestSuccess() {
+        List<String> r = GeminiClient.rank(List.of("gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-2.5-flash"),
+                java.util.Map.of("gemini-3.5-flash", 2L, "gemini-3.6-flash", 1L), Set.of("gemini-2.5-flash"));
+        assertEquals(List.of("gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash"), r);
     }
 }
