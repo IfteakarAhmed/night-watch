@@ -93,11 +93,19 @@ No model decides a transaction: the LLM only compiles rule text; all decisions c
 Spring Boot (Spring Web, embedded Tomcat, Logback), Jackson, JUnit 5 and Spring Boot Test. Everything else is the JDK
 (`java.net.http`, `java.util.concurrent`, `java.text.Normalizer`). All credited to their authors under their open-source licenses.
 
+## Confirmed by organizers (Discord)
+- Several matched rules: the strictest decision wins, DECLINE > HOLD > APPROVE.
+- `reason_codes` holds reasons only from matched rules whose decision equals that winning decision, not from every
+  matched rule. Both points are implemented in `DefaultRuleEngine.combine()`.
+- Duplicates have the same `session_id`, `seq` and payload, except that `received_at` may differ. `received_at` is
+  removed before comparing a re-delivery with the stored event (duplicate vs `PAYLOAD_MISMATCH`).
+
 ## Assumptions
-- **Combining several matched rules** (not stated in the spec): the final decision is the most severe matched one
-  (DECLINE > HOLD > APPROVE); `reason_codes` are the reasons of the matched rules with that decision, in evaluation
-  order, without duplicates; `freeze` applies if any matched DECLINE rule says so. Isolated in `DefaultRuleEngine.combine()`.
-- `received_at` is ignored when comparing a re-delivery with the stored event (duplicate / `PAYLOAD_MISMATCH`).
+- Reasons of the winning rules are listed in evaluation order (priority, then id) and de-duplicated: two winning rules
+  with the same reason give that reason once.
+- A matched rule with reason `NONE` is treated like any other: if its decision equals the winning decision, `NONE` is
+  listed in its evaluation-order position next to the real reasons (e.g. `["ACCOUNT_TAKEOVER","NONE"]`); if its
+  decision lost, it is not listed. `freeze` applies if any matched DECLINE rule says so.
 - Integers are 64-bit (`long`) in the ledger; JSON integers are parsed as big integers so values past 32 bits are exact.
 - Validation checks only what the spec states: required fields present and non-null, JSON types (`15000.0` and `true` are
   not integers), enums, `amount` > 0, `seq` >= 1, timestamp format and real date, `first_seen` null or a real date, known
