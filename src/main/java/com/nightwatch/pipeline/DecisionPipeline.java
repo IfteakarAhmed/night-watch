@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.nightwatch.feature.FactResolverFactory;
+import com.nightwatch.feature.HistoryEvent;
 import com.nightwatch.ledger.Ledger;
 import com.nightwatch.rule.RuleCompiler;
 import com.nightwatch.rule.RuleEngine;
@@ -35,6 +36,15 @@ public class DecisionPipeline implements EventProcessor {
 
     @Override
     public Response process(Session s, ObjectNode e, String type) {
+        try {
+            return decide(s, e, type);
+        } finally {
+            // features of later events see this one, whatever it was decided (current event never sees itself)
+            s.history.add(HistoryEvent.of(e));
+        }
+    }
+
+    private Response decide(Session s, ObjectNode e, String type) {
         switch (type) {
             case "SESSION_START" -> startCompile(s, e.get("config").get("rules"), null);
             case "RULES_UPDATE" -> startCompile(s, e.get("rules"), s.ruleset);

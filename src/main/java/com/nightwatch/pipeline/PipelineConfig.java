@@ -1,12 +1,12 @@
 package com.nightwatch.pipeline;
 
-import com.nightwatch.feature.EventFacts;
+import com.nightwatch.feature.SessionFactResolver;
 import com.nightwatch.feature.FactResolverFactory;
 import com.nightwatch.order.Sequencer;
 import com.nightwatch.rule.RuleCompiler;
 import com.nightwatch.rule.RuleEngine;
 import com.nightwatch.rule.StubRuleCompiler;
-import com.nightwatch.rule.StubRuleEngine;
+import com.nightwatch.rule.DefaultRuleEngine;
 import com.nightwatch.session.SessionRegistry;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -23,13 +23,13 @@ public class PipelineConfig {
     @Bean
     @ConditionalOnMissingBean
     RuleEngine ruleEngine() {
-        return new StubRuleEngine();
+        return new DefaultRuleEngine();
     }
 
     @Bean
     @ConditionalOnMissingBean
     FactResolverFactory factResolverFactory() {
-        return EventFacts.eventOnlyFactory();
+        return SessionFactResolver.factory();
     }
 
     @Bean

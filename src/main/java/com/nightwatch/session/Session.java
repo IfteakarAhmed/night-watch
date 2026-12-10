@@ -2,11 +2,14 @@ package com.nightwatch.session;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nightwatch.feature.HistoryEvent;
 import com.nightwatch.ledger.Ledger;
 import com.nightwatch.pipeline.Response;
 import com.nightwatch.rule.model.CompiledRuleset;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +39,8 @@ public final class Session {
     public long gapTimerSeq = -1;
 
     public final Ledger ledger;
+    /** Every valid, non-duplicate event already processed, in seq order, whatever decision it got. */
+    public final List<HistoryEvent> history = new ArrayList<>();
     /** Ruleset in force for the next event (compiled in the background; never fails, see DecisionPipeline). */
     public CompletableFuture<CompiledRuleset> ruleset;
 

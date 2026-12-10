@@ -3,12 +3,13 @@ package com.nightwatch;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.nightwatch.order.Sequencer;
 import com.nightwatch.pipeline.EventGateway;
-import com.nightwatch.feature.EventFacts;
+import com.nightwatch.feature.SessionFactResolver;
 import com.nightwatch.feature.FactResolverFactory;
 import com.nightwatch.pipeline.DecisionPipeline;
 import com.nightwatch.rule.RuleEngine;
 import com.nightwatch.rule.StubRuleCompiler;
-import com.nightwatch.rule.StubRuleEngine;
+import com.nightwatch.rule.DefaultRuleEngine;
+import com.nightwatch.rule.RuleCompiler;
 import com.nightwatch.session.SessionRegistry;
 import com.nightwatch.validate.Json;
 
@@ -17,12 +18,15 @@ public final class TestEvents {
     private TestEvents() {}
 
     public static EventGateway gateway() {
-        return gateway(new StubRuleEngine(), EventFacts.eventOnlyFactory());
+        return gateway(new StubRuleCompiler(), new DefaultRuleEngine(), SessionFactResolver.factory());
     }
 
     public static EventGateway gateway(RuleEngine engine, FactResolverFactory facts) {
-        return new EventGateway(new SessionRegistry(),
-                new Sequencer(new DecisionPipeline(new StubRuleCompiler(), engine, facts)));
+        return gateway(new StubRuleCompiler(), engine, facts);
+    }
+
+    public static EventGateway gateway(RuleCompiler compiler, RuleEngine engine, FactResolverFactory facts) {
+        return new EventGateway(new SessionRegistry(), new Sequencer(new DecisionPipeline(compiler, engine, facts)));
     }
 
     public static ObjectNode parse(String s) {
