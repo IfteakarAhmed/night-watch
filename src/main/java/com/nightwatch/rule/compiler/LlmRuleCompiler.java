@@ -78,11 +78,22 @@ public class LlmRuleCompiler implements RuleCompiler {
         }
     }
 
+    /**
+     * Provider order. CLAUDE_STRATEGY=sonnet (default): Claude (CLAUDE_MODEL) -> Gemini -> NVIDIA.
+     * CLAUDE_STRATEGY=haiku_first: Haiku (CLAUDE_HAIKU_MODEL, no same-model retry) -> Claude
+     * (CLAUDE_MODEL, with its corrective retry) -> Gemini -> NVIDIA. Both Claude models share the budget.
+     */
     static List<LlmClient> providers(CompilerConfig cfg) {
-        return List.of(
-                new ClaudeClient(cfg.anthropicKey(), cfg.claudeModel(), cfg.claudeEffort(), cfg.claudeBudgetUsd()),
-                new GeminiClient(cfg.geminiKey(), cfg.geminiModel()),
-                new NvidiaClient(cfg.nvidiaKey(), cfg.nvidiaModel()));
+        List<LlmClient> out = new ArrayList<>();
+        if ("haiku_first".equals(cfg.claudeStrategy())) {
+            out.add(new ClaudeClient(cfg.anthropicKey(), cfg.claudeHaikuModel(), cfg.claudeEffort(), cfg.claudeBudgetUsd(), false));
+        } else if (!"sonnet".equals(cfg.claudeStrategy())) {
+            log.warn("Unknown CLAUDE_STRATEGY '{}': using sonnet", cfg.claudeStrategy());
+        }
+        out.add(new ClaudeClient(cfg.anthropicKey(), cfg.claudeModel(), cfg.claudeEffort(), cfg.claudeBudgetUsd()));
+        out.add(new GeminiClient(cfg.geminiKey(), cfg.geminiModel()));
+        out.add(new NvidiaClient(cfg.nvidiaKey(), cfg.nvidiaModel()));
+        return out;
     }
 
     /** Total Claude spend of this process so far, in USD. */
@@ -197,7 +208,8 @@ public class LlmRuleCompiler implements RuleCompiler {
     private void attempt(LlmClient c, List<Job> chunk, List<Integer> pending, Map<Integer, CompiledText> done) {
         List<LlmClient.Message> msgs = new ArrayList<>();
         msgs.add(new LlmClient.Message("user", userMessage(chunk, pending)));
-        for (int round = 0; round < 2 && !pending.isEmpty(); round++) {
+        int rounds = c.correctiveRetry() ? 2 : 1;
+        for (int round = 0; round < rounds && !pending.isEmpty(); round++) {
             LlmClient.Reply reply;
             try {
                 reply = c.complete(SYSTEM_PROMPT, msgs, timeoutFor(pending.size()));

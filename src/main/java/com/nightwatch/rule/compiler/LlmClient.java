@@ -19,4 +19,9 @@ public interface LlmClient {
     boolean available();
 
     Reply complete(String system, List<Message> messages, Duration timeout) throws Exception;
+
+    /** Whether an invalid answer gets one corrective retry on this same client before moving on. */
+    default boolean correctiveRetry() {
+        return true;
+    }
 }

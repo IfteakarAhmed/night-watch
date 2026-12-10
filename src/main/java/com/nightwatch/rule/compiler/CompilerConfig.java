@@ -14,7 +14,8 @@ import java.util.Map;
 public record CompilerConfig(
         String anthropicKey, String geminiKey, String nvidiaKey,
         String claudeModel, String geminiModel, String nvidiaModel,
-        String claudeEffort, Duration callTimeout, int rulesPerCall, double claudeBudgetUsd) {
+        String claudeEffort, Duration callTimeout, int rulesPerCall, double claudeBudgetUsd,
+        String claudeStrategy, String claudeHaikuModel) {
 
     public static CompilerConfig fromEnv() {
         Map<String, String> env = new HashMap<>(readDotEnv(Path.of(".env")));
@@ -29,7 +30,9 @@ public record CompilerConfig(
                 env.getOrDefault("CLAUDE_EFFORT", "medium"),
                 Duration.ofMillis(Long.parseLong(env.getOrDefault("COMPILER_TIMEOUT_MS", "5000"))),
                 Integer.parseInt(env.getOrDefault("COMPILER_RULES_PER_CALL", "4")),
-                Double.parseDouble(env.getOrDefault("CLAUDE_BUDGET_USD", "1.80")));
+                Double.parseDouble(env.getOrDefault("CLAUDE_BUDGET_USD", "1.80")),
+                env.getOrDefault("CLAUDE_STRATEGY", "sonnet").strip().toLowerCase(java.util.Locale.ROOT),
+                env.getOrDefault("CLAUDE_HAIKU_MODEL", "claude-haiku-5-5"));
     }
 
     /** Parses KEY=VALUE lines; ignores blanks, comments and an optional "export " prefix. */

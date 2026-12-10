@@ -34,11 +34,24 @@ final class ClaudeClient implements LlmClient {
     private final String effort;
     private final double budgetUsd;
 
+    private final boolean correctiveRetry;
+
     ClaudeClient(String key, String model, String effort, double budgetUsd) {
+        this(key, model, effort, budgetUsd, true);
+    }
+
+    /** correctiveRetry=false: an invalid answer goes straight to the next provider (haiku_first). */
+    ClaudeClient(String key, String model, String effort, double budgetUsd, boolean correctiveRetry) {
         this.key = key;
         this.model = model;
         this.effort = effort;
         this.budgetUsd = budgetUsd;
+        this.correctiveRetry = correctiveRetry;
+    }
+
+    @Override
+    public boolean correctiveRetry() {
+        return correctiveRetry;
     }
 
     @Override
@@ -116,6 +129,9 @@ final class ClaudeClient implements LlmClient {
             b.putObject("thinking").put("type", "between_tools"); // thinking off: fastest translation
             b.putObject("output_config").put("effort", effort);
             b.put("fallbacks", "default"); // server-side retry on another model if a request is refused
+        } else if (model.startsWith("claude-haiku-5-5")) {
+            b.putObject("thinking").put("type", "disabled"); // allowed at effort high or below
+            b.putObject("output_config").put("effort", effort);
         } else {
             b.putObject("output_config").put("effort", "low");
         }

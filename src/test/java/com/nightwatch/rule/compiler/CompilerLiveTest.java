@@ -31,10 +31,13 @@ class CompilerLiveTest {
             case "gemini" -> List.of(new GeminiClient(cfg.geminiKey(), cfg.geminiModel()));
             case "nvidia" -> List.of(new NvidiaClient(cfg.nvidiaKey(), cfg.nvidiaModel()));
             case "all" -> LlmRuleCompiler.providers(cfg);
-            default -> List.of(new ClaudeClient(cfg.anthropicKey(), cfg.claudeModel(), cfg.claudeEffort(), cfg.claudeBudgetUsd()));
+            // Claude only, in the order CLAUDE_STRATEGY gives (sonnet | haiku_first)
+            default -> LlmRuleCompiler.providers(cfg).stream().filter(c -> c instanceof ClaudeClient).toList();
         };
         assumeTrue(clients.stream().anyMatch(LlmClient::available), "no key for LIVE_PROVIDER=" + which + ": live compile skipped");
 
+        List<String> calls = java.util.Collections.synchronizedList(new ArrayList<>());
+        clients = clients.stream().<LlmClient>map(c -> new Recording(c, calls)).toList();
         LlmRuleCompiler compiler = new LlmRuleCompiler(clients, new CompileCache(), cfg.callTimeout(), cfg.rulesPerCall());
         List<CompilerCases.Case> cases = CompilerCases.load();
         int size = Integer.parseInt(System.getenv().getOrDefault("LIVE_RULESET_SIZE", "4"));
@@ -67,13 +70,42 @@ class CompilerLiveTest {
                 failures.add(c.name() + "\n    expected " + want + "\n    actual   " + have + "\n    raw      " + actual);
             }
         }
-        System.out.println("=== live compile with " + which + " ===");
+        System.out.println("=== live compile with " + which + " (CLAUDE_MODEL=" + cfg.claudeModel() + ") ===");
+        calls.forEach(t -> System.out.println("  call " + t));
         timing.forEach(t -> System.out.println("  " + t));
         System.out.printf("  Claude spend this run: $%.5f for %d rulesets (%.5f per ruleset)%n", spent,
                 timing.size(), spent / timing.size());
         System.out.println("  " + (cases.size() - failures.size()) + "/" + cases.size() + " cases exact");
         failures.forEach(f -> System.out.println("  FAIL " + f));
         assertTrue(failures.isEmpty(), failures.size() + " case(s) mistranslated");
+    }
+
+    /** Records latency and token usage of every provider call (failed calls too). */
+    private record Recording(LlmClient inner, List<String> log) implements LlmClient {
+        @Override
+        public String name() {
+            return inner.name();
+        }
+
+        @Override
+        public boolean available() {
+            return inner.available();
+        }
+
+        @Override
+        public Reply complete(String system, List<Message> messages, java.time.Duration timeout) throws Exception {
+            long t0 = System.nanoTime();
+            try {
+                Reply r = inner.complete(system, messages, timeout);
+                log.add(String.format("%s %d ms in=%d cacheRead=%d cacheWrite=%d out=%d $%.5f%s", name(), r.millis(),
+                        r.inputTokens(), r.cacheReadTokens(), r.cacheWriteTokens(), r.outputTokens(), r.costUsd(),
+                        messages.size() > 1 ? " (corrective retry)" : ""));
+                return r;
+            } catch (Exception e) {
+                log.add(String.format("%s FAILED after %d ms: %s", name(), (System.nanoTime() - t0) / 1_000_000, e));
+                throw e;
+            }
+        }
     }
 
     private static JsonNode ruleset(String version, List<CompilerCases.Case> part) throws Exception {

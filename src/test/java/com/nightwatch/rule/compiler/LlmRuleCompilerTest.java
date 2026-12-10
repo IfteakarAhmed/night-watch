@@ -28,6 +28,12 @@ class LlmRuleCompilerTest {
         final Deque<Object> replies = new ArrayDeque<>();
         final List<List<Message>> calls = new ArrayList<>();
         boolean available = true;
+        boolean retry = true;
+
+        @Override
+        public boolean correctiveRetry() {
+            return retry;
+        }
 
         FakeClient reply(Object... r) {
             replies.addAll(List.of(r));
@@ -131,6 +137,39 @@ class LlmRuleCompilerTest {
         assertTrue(retry.get(2).text().contains("key 1: then.freeze may be true only on DECLINE"), retry.get(2).text());
         assertEquals(2, rs.rules().size());
         assertFalse(rs.rules().get(1).then().freeze());
+    }
+
+    @Test
+    void clientWithoutCorrectiveRetryHandsInvalidOutputToTheNext() throws Exception {
+        String bad = R2_OUT.replace("\"decision\":\"HOLD\",\"reason\":\"ACCOUNT_TAKEOVER\"}",
+                "\"decision\":\"HOLD\",\"reason\":\"ACCOUNT_TAKEOVER\",\"freeze\":true}");
+        FakeClient haiku = new FakeClient().reply(bad);
+        haiku.retry = false;
+        FakeClient sonnet = new FakeClient().reply(R2_OUT);
+        CompiledRuleset rs = compiler(haiku, sonnet).compile(json(R2)).get();
+        assertEquals(1, haiku.calls.size());
+        assertEquals(1, sonnet.calls.size());
+        String sent = sonnet.calls.get(0).get(0).text(); // only the text Haiku got wrong
+        assertTrue(sent.contains("\"key\":1") && !sent.contains("\"key\":0"), sent);
+        assertEquals(2, rs.rules().size());
+        assertFalse(rs.rules().get(1).then().freeze());
+    }
+
+    @Test
+    void strategyFlagOrdersClaudeModels() {
+        CompilerConfig base = new CompilerConfig("k", null, null, "claude-sonnet-5-5", "g", "n", "medium",
+                Duration.ofSeconds(5), 4, 1.8, "sonnet", "claude-haiku-5-5");
+        List<LlmClient> sonnet = LlmRuleCompiler.providers(base);
+        assertEquals(List.of("claude:claude-sonnet-5-5", "gemini:g", "nvidia:n"), sonnet.stream().map(LlmClient::name).toList());
+        assertTrue(sonnet.get(0).correctiveRetry());
+
+        CompilerConfig hf = new CompilerConfig("k", null, null, "claude-sonnet-5-5", "g", "n", "medium",
+                Duration.ofSeconds(5), 4, 1.8, "haiku_first", "claude-haiku-5-5");
+        List<LlmClient> haikuFirst = LlmRuleCompiler.providers(hf);
+        assertEquals(List.of("claude:claude-haiku-5-5", "claude:claude-sonnet-5-5", "gemini:g", "nvidia:n"),
+                haikuFirst.stream().map(LlmClient::name).toList());
+        assertFalse(haikuFirst.get(0).correctiveRetry());
+        assertTrue(haikuFirst.get(1).correctiveRetry());
     }
 
     @Test
