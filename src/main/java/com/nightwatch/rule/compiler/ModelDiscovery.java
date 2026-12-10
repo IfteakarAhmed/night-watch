@@ -18,16 +18,15 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Picks a fallback model when GEMINI_MODEL / NVIDIA_MODEL are not set, from the provider's own model list.
- * Gemini: the highest-numbered plain "gemini-N.N-flash". NVIDIA: every chat-looking model is probed in
+ * Gemini: lists the flash candidates (GeminiClient probes and ranks them). NVIDIA: every chat-looking model is probed in
  * parallel with one real compile (a Night 0 text); the fastest one with the exact meaning within 8 s wins (else the fastest
  * valid one).
  */
 final class ModelDiscovery {
     private static final Logger log = LoggerFactory.getLogger(ModelDiscovery.class);
     private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-    static final String GEMINI_DEFAULT = "gemini-2.5-flash";
     static final String NVIDIA_DEFAULT = "minimaxai/minimax-m3.1-flash";
-    private static final Pattern GEMINI_FLASH = Pattern.compile("^models/(gemini-(\\d+)(?:\\.(\\d+))?-flash)$");
+    private static final Pattern GEMINI_FLASH = Pattern.compile("^models/(gemini-(\\d+)(?:\\.(\\d+))?-flash(?:-lite)?|gemini-flash-latest)$");
     /** Ids that are clearly not general chat models. */
     private static final Pattern NOT_CHAT = Pattern.compile(
             "embed|guard|safety|retriever|clip|detector|pii|translate|decider|calibration|starcoder|cosmos|reward|tts|parse|ocr");
@@ -42,28 +41,22 @@ final class ModelDiscovery {
 
     private ModelDiscovery() {}
 
-    static String gemini(String key) {
-        try {
-            JsonNode list = get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", Map.of("x-goog-api-key", key));
-            String best = null;
-            int bestMajor = -1, bestMinor = -1;
-            for (JsonNode m : list.path("models")) {
-                Matcher mm = GEMINI_FLASH.matcher(m.path("name").asText());
-                if (!mm.matches()) continue;
-                int major = Integer.parseInt(mm.group(2));
-                int minor = mm.group(3) == null ? 0 : Integer.parseInt(mm.group(3));
-                if (major > bestMajor || major == bestMajor && minor > bestMinor) {
-                    best = mm.group(1);
-                    bestMajor = major;
-                    bestMinor = minor;
-                }
-            }
-            log.info("Gemini model auto-selected: {}", best == null ? GEMINI_DEFAULT : best);
-            return best == null ? GEMINI_DEFAULT : best;
-        } catch (Exception e) {
-            log.warn("Gemini model discovery failed ({}); using {}", e.toString(), GEMINI_DEFAULT);
-            return GEMINI_DEFAULT;
+    /** Flash models of the key's catalogue (plain and lite, no preview/tts/image); empty list on failure. */
+    static List<String> geminiCandidates(String key) throws Exception {
+        JsonNode list = get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", Map.of("x-goog-api-key", key));
+        List<String> out = new ArrayList<>();
+        for (JsonNode m : list.path("models")) {
+            Matcher mm = GEMINI_FLASH.matcher(m.path("name").asText());
+            if (mm.matches()) out.add(mm.group(1));
         }
+        return out;
+    }
+
+    /** Sort key "MMM.mmm" for a Gemini id (0 when it has no version), used only as a tie-breaker. */
+    static String versionKey(String model) {
+        Matcher mm = Pattern.compile("gemini-(\\d+)(?:\\.(\\d+))?").matcher(model);
+        if (!mm.find()) return "000.000";
+        return String.format("%03d.%03d", Integer.parseInt(mm.group(1)), mm.group(2) == null ? 0 : Integer.parseInt(mm.group(2)));
     }
 
     static String nvidia(String key) {

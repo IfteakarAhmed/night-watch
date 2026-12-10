@@ -18,15 +18,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Runs every case of compiler_cases.json through the real LLM and compares meaning exactly.
- * Skipped unless the provider's key is set (environment or .env). Choose the provider with
- * LIVE_PROVIDER=claude (default) | gemini | nvidia | all, and the ruleset size with LIVE_RULESET_SIZE.
+ * Runs only when LIVE_PROVIDER is set (so a plain "mvn test" never spends money) and the provider's key is
+ * set (environment or .env): LIVE_PROVIDER=claude | gemini | nvidia | all; ruleset size with LIVE_RULESET_SIZE.
  */
 class CompilerLiveTest {
 
     @Test
     void compilesEveryCaseExactly() throws Exception {
         CompilerConfig cfg = CompilerConfig.fromEnv();
-        String which = System.getenv().getOrDefault("LIVE_PROVIDER", "claude");
+        String which = System.getenv("LIVE_PROVIDER");
+        assumeTrue(which != null, "LIVE_PROVIDER not set: live compile skipped");
         List<LlmClient> clients = switch (which) {
             case "gemini" -> List.of(new GeminiClient(cfg.geminiKey(), cfg.geminiModel()));
             case "nvidia" -> List.of(new NvidiaClient(cfg.nvidiaKey(), cfg.nvidiaModel()));
@@ -36,7 +37,7 @@ class CompilerLiveTest {
         };
         assumeTrue(clients.stream().anyMatch(LlmClient::available), "no key for LIVE_PROVIDER=" + which + ": live compile skipped");
         for (LlmClient c : clients) { // let model auto-discovery finish so the run uses the selected model
-            if (c instanceof GeminiClient g) System.out.println("  Gemini model: " + g.model(java.time.Duration.ofSeconds(60)));
+            if (c instanceof GeminiClient g) System.out.println("  Gemini ranking: " + g.ranking(java.time.Duration.ofSeconds(60)));
             if (c instanceof NvidiaClient n) System.out.println("  NVIDIA model: " + n.model(java.time.Duration.ofSeconds(60)));
         }
 
