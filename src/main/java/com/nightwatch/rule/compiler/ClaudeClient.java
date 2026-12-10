@@ -23,14 +23,13 @@ final class ClaudeClient implements LlmClient {
     private static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
     /** Process-wide spend in micro-dollars (shared by every session). */
     static final AtomicLong SPENT_MICRO_USD = new AtomicLong();
-    /**
-     * Set after a 400 on the full request (refusal-fallback beta, thinking or effort not accepted for
-     * this model): later calls send only model, max_tokens, system and messages.
-     */
-    private static volatile boolean minimal = false;
-    /** Set if the API refuses {"ttl":"1h"} on cache_control: later calls use the default 5-minute TTL. */
-    private static volatile boolean ttl1hRejected = false;
+    /** Efforts Claude 5.5 accepts with thinking turned off. Anything else is never sent. */
+    private static final java.util.Set<String> EFFORTS_WITH_THINKING_OFF = java.util.Set.of("low", "medium", "high");
+    /** After a credit/auth error Claude is skipped for this long. */
+    static final Duration CREDIT_COOL_DOWN = Duration.ofMinutes(5);
 
+    private final String url;
+    private volatile long downUntil = System.nanoTime();
     private final String key;
     private final String model;
     private final String effort;
@@ -44,6 +43,12 @@ final class ClaudeClient implements LlmClient {
 
     /** correctiveRetry=false: an invalid answer goes straight to the next provider (haiku_first). */
     ClaudeClient(String key, String model, String effort, double budgetUsd, boolean correctiveRetry) {
+        this(URL, key, model, effort, budgetUsd, correctiveRetry);
+    }
+
+    /** effort: sent only when it is low/medium/high and the model is a Claude 5.5 Sonnet/Haiku; else none. */
+    ClaudeClient(String url, String key, String model, String effort, double budgetUsd, boolean correctiveRetry) {
+        this.url = url;
         this.key = key;
         this.model = model;
         this.effort = effort;
@@ -63,7 +68,7 @@ final class ClaudeClient implements LlmClient {
 
     @Override
     public boolean available() {
-        return key != null && spentUsd() < budgetUsd;
+        return key != null && spentUsd() < budgetUsd && System.nanoTime() - downUntil >= 0;
     }
 
     static double spentUsd() {
@@ -73,22 +78,29 @@ final class ClaudeClient implements LlmClient {
     @Override
     public Reply complete(String system, List<Message> messages, Duration timeout) throws Exception {
         long t0 = System.nanoTime();
-        JsonNode resp = null;
-        for (int attempt = 0; resp == null; attempt++) {
-            boolean usedLongTtl = !ttl1hRejected;
+        long deadline = t0 + timeout.toNanos();
+        JsonNode resp;
+        boolean minimalBody = false;
+        try {
+            resp = Http.postJson(url, headers(false), body(system, messages, false), timeout);
+        } catch (Http.StatusException e) {
+            if (creditOrAuth(e)) {
+                downUntil = System.nanoTime() + CREDIT_COOL_DOWN.toNanos();
+                log.error("Claude credit/auth error, skipping Claude for {} min: {}", CREDIT_COOL_DOWN.toMinutes(), e.getMessage());
+                throw e;
+            }
+            if (e.status != 400) throw e;
+            // Any other 400 (effort / thinking / beta / ttl not accepted ...): retry ONCE on the same model with a
+            // minimal body. Decided per request, so concurrent calls all get their retry.
+            log.warn("Claude rejected the request ({}); retrying once with a minimal body", e.getMessage());
+            long left = deadline - System.nanoTime();
+            if (left <= 0) throw e;
+            minimalBody = true;
             try {
-                resp = Http.postJson(URL, headers(), body(system, messages), timeout);
-            } catch (Http.StatusException e) {
-                if (e.status != 400 || attempt >= 2) throw e;
-                if (usedLongTtl && (e.body.contains("ttl") || e.body.contains("cache_control"))) {
-                    log.warn("Claude rejected the 1-hour cache TTL ({}); using the default 5 minutes", e.getMessage());
-                    ttl1hRejected = true;
-                } else if (!minimal) {
-                    log.warn("Claude rejected the full request ({}); retrying with a minimal one", e.getMessage());
-                    minimal = true;
-                } else {
-                    throw e;
-                }
+                resp = Http.postJson(url, headers(true), body(system, messages, true), Duration.ofNanos(left));
+            } catch (Http.StatusException e2) {
+                if (creditOrAuth(e2)) downUntil = System.nanoTime() + CREDIT_COOL_DOWN.toNanos();
+                throw e2;
             }
         }
         JsonNode u = resp.path("usage");
@@ -99,7 +111,7 @@ final class ClaudeClient implements LlmClient {
         JsonNode split = u.path("cache_creation");
         long cw1h = split.has("ephemeral_1h_input_tokens") || split.has("ephemeral_5m_input_tokens")
                 ? split.path("ephemeral_1h_input_tokens").asLong()
-                : (ttl1hRejected ? 0 : cw);
+                : (minimalBody ? 0 : cw);
         double cost = Pricing.of(model).cost(in, out, cr, cw - cw1h, cw1h);
         SPENT_MICRO_USD.addAndGet(Math.round(cost * 1_000_000));
         String stop = resp.path("stop_reason").asText("");
@@ -113,14 +125,26 @@ final class ClaudeClient implements LlmClient {
         return new Reply(text.toString(), cost, in, out, cr, cw, (System.nanoTime() - t0) / 1_000_000);
     }
 
-    private Map<String, String> headers() {
+    /** Errors that will not go away by retrying: no credit, bad key, no permission. */
+    static boolean creditOrAuth(Http.StatusException e) {
+        String b = e.body.toLowerCase(java.util.Locale.ROOT);
+        return e.status == 401 || e.status == 402 || e.status == 403
+                || b.contains("credit balance") || b.contains("billing") || b.contains("authentication_error");
+    }
+
+    private Map<String, String> headers(boolean minimal) {
         if (minimal || !model.startsWith("claude-sonnet-5-5")) {
             return Map.of("x-api-key", key, "anthropic-version", "2023-06-01");
         }
         return Map.of("x-api-key", key, "anthropic-version", "2023-06-01", "anthropic-beta", FALLBACK_BETA);
     }
 
-    private ObjectNode body(String system, List<Message> messages) {
+    /**
+     * Default request: thinking off (where the model can turn it off), NO output_config unless a supported
+     * effort was configured explicitly, system block with cache_control (1h TTL). Minimal request: model,
+     * max_tokens, system with plain cache_control, messages; nothing else.
+     */
+    ObjectNode body(String system, List<Message> messages, boolean minimal) {
         ObjectNode b = Http.MAPPER.createObjectNode();
         b.put("model", model);
         b.put("max_tokens", 8192);
@@ -129,7 +153,7 @@ final class ClaudeClient implements LlmClient {
         sys.put("text", system);
         ObjectNode cc = sys.putObject("cache_control");
         cc.put("type", "ephemeral");
-        if (!ttl1hRejected) cc.put("ttl", "1h"); // rulesets can be > 5 min apart; 1h keeps the prompt cached
+        if (!minimal) cc.put("ttl", "1h"); // rulesets can be > 5 min apart; 1h keeps the prompt cached
         ArrayNode msgs = b.putArray("messages");
         for (Message m : messages) {
             ObjectNode o = msgs.addObject();
@@ -137,19 +161,18 @@ final class ClaudeClient implements LlmClient {
             o.put("content", m.text());
         }
         if (minimal) return b;
+        boolean effortOk = effort != null && EFFORTS_WITH_THINKING_OFF.contains(effort);
         if (isLegacy(model)) {
             b.put("temperature", 0); // 4.x and older still accept it
         } else if (model.startsWith("claude-sonnet-5-5")) {
-            b.putObject("thinking").put("type", "between_tools"); // thinking off: fastest translation
-            b.putObject("output_config").put("effort", effort);
+            b.putObject("thinking").put("type", "between_tools"); // thinking off (default effort high is accepted)
+            if (effortOk) b.putObject("output_config").put("effort", effort);
             b.put("fallbacks", "default"); // server-side retry on another model if a request is refused
         } else if (model.startsWith("claude-haiku-5-5")) {
-            b.putObject("thinking").put("type", "disabled"); // allowed at effort high or below
-            b.putObject("output_config").put("effort", effort);
-        } else {
-            b.putObject("output_config").put("effort", "low");
+            b.putObject("thinking").put("type", "disabled"); // allowed at effort high or below (default medium)
+            if (effortOk) b.putObject("output_config").put("effort", effort);
         }
-        return b;
+        return b; // other models: their defaults
     }
 
     private static boolean isLegacy(String model) {

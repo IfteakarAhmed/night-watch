@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Spec §10: the decision pipeline for one valid event, called in seq order under the session lock. */
 public class DecisionPipeline implements EventProcessor {
-    static final long COMPILE_TIMEOUT_MS = 6000;
+    static final long COMPILE_TIMEOUT_MS = 6500; // the compiler's whole-ruleset deadline; HTTP limit is 8 s
 
     private final RuleCompiler compiler;
     private final RuleEngine engine;

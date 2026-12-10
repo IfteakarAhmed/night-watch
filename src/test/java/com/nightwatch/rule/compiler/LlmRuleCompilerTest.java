@@ -158,13 +158,13 @@ class LlmRuleCompilerTest {
     @Test
     void strategyFlagOrdersClaudeModels() {
         CompilerConfig base = new CompilerConfig("k", null, null, "claude-sonnet-5-5", "g", "n", "medium",
-                Duration.ofSeconds(5), 4, 1.8, "sonnet", "claude-haiku-5-5");
+                Duration.ofSeconds(5), 4, 1.8, "sonnet", "claude-haiku-5-5", false);
         List<LlmClient> sonnet = LlmRuleCompiler.providers(base);
         assertEquals(List.of("claude:claude-sonnet-5-5", "gemini:g", "nvidia:n"), sonnet.stream().map(LlmClient::name).toList());
         assertTrue(sonnet.get(0).correctiveRetry());
 
         CompilerConfig hf = new CompilerConfig("k", null, null, "claude-sonnet-5-5", "g", "n", "medium",
-                Duration.ofSeconds(5), 4, 1.8, "haiku_first", "claude-haiku-5-5");
+                Duration.ofSeconds(5), 4, 1.8, "haiku_first", "claude-haiku-5-5", false);
         List<LlmClient> haikuFirst = LlmRuleCompiler.providers(hf);
         assertEquals(List.of("claude:claude-haiku-5-5", "claude:claude-sonnet-5-5", "gemini:g", "nvidia:n"),
                 haikuFirst.stream().map(LlmClient::name).toList());

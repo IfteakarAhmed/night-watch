@@ -58,6 +58,30 @@ public class LlmRuleCompiler implements RuleCompiler {
     private final CompileCache cache;
     private final Duration callTimeout;
     private final int rulesPerCall;
+    /** Whole-ruleset budget (the pipeline waits 6.5 s; the HTTP answer limit is 8 s). */
+    static final Duration RULESET_DEADLINE = Duration.ofMillis(6500);
+    /** A provider whose last 3 calls failed is skipped for this long (then given one more try). */
+    static final Duration SKIP_FOR = Duration.ofSeconds(60);
+    private final Map<LlmClient, Health> health = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Consecutive failed calls of one provider. */
+    static final class Health {
+        int failures;
+        long skipUntil = System.nanoTime();
+
+        synchronized boolean skipped() {
+            return failures >= 3 && System.nanoTime() - skipUntil < 0;
+        }
+
+        synchronized void record(boolean ok) {
+            failures = ok ? 0 : failures + 1;
+            if (failures >= 3) skipUntil = System.nanoTime() + SKIP_FOR.toNanos();
+        }
+    }
+
+    private Health health(LlmClient c) {
+        return health.computeIfAbsent(c, k -> new Health());
+    }
 
     /** Production constructor: keys and models from the environment / .env, process-wide cache. */
     public LlmRuleCompiler() {
@@ -66,6 +90,24 @@ public class LlmRuleCompiler implements RuleCompiler {
 
     public LlmRuleCompiler(CompilerConfig cfg) {
         this(providers(cfg), GLOBAL_CACHE, cfg.callTimeout(), cfg.rulesPerCall());
+        if (cfg.warmup() && cfg.anthropicKey() != null) warmUp();
+    }
+
+    /** A made-up generic rule (not from any night or test) compiled once at startup. */
+    static final String WARMUP_TEXT = "If the amount is more than 987654 Taka, hold it for the analysts as mule "
+            + "activity and keep checking the rest.";
+
+    /**
+     * Background warm-up: one real compile primes the HTTP connection pool, model discovery and Claude's
+     * prompt cache, so the first real compile after a start is fast. Never blocks; a real compile of the
+     * same text shares this in-flight work through the text cache.
+     */
+    CompletableFuture<CompiledRuleset> warmUp() {
+        var rs = JsonNodeFactory.instance.objectNode();
+        rs.put("version", "WARMUP");
+        rs.putObject("default").put("decision", "APPROVE").put("reason", "NONE");
+        rs.putArray("rules").addObject().put("id", "W-1").put("priority", 1).put("enabled", true).put("text", WARMUP_TEXT);
+        return compile(rs).whenComplete((r, e) -> log.info("compiler warm-up {}", e == null ? "done" : "failed: " + e));
     }
 
     LlmRuleCompiler(List<LlmClient> clients, CompileCache cache, Duration callTimeout, int rulesPerCall) {
@@ -141,7 +183,7 @@ public class LlmRuleCompiler implements RuleCompiler {
                 futures.add(existing);
             }
         }
-        translate(mine);
+        translate(mine, t0 + RULESET_DEADLINE.toNanos());
 
         List<CompiledRule> out = new ArrayList<>();
         for (int i = 0; i < rules.size(); i++) {
@@ -162,12 +204,12 @@ public class LlmRuleCompiler implements RuleCompiler {
         return new CompiledRuleset(version, defDecision, defReason, out);
     }
 
-    private void translate(List<Job> jobs) {
+    private void translate(List<Job> jobs, long deadline) {
         if (jobs.isEmpty()) return;
         List<Future<?>> running = new ArrayList<>();
         for (int from = 0; from < jobs.size(); from += rulesPerCall) {
             List<Job> chunk = jobs.subList(from, Math.min(jobs.size(), from + rulesPerCall));
-            running.add(EXEC.submit(() -> translateChunk(chunk)));
+            running.add(EXEC.submit(() -> translateChunk(chunk, deadline)));
         }
         for (Future<?> f : running) {
             try {
@@ -179,14 +221,16 @@ public class LlmRuleCompiler implements RuleCompiler {
     }
 
     /** Compiles one chunk with the providers in order; always completes every job's future. */
-    private void translateChunk(List<Job> chunk) {
+    private void translateChunk(List<Job> chunk, long deadline) {
         Map<Integer, CompiledText> done = new HashMap<>();
         List<Integer> pending = new ArrayList<>();
         for (int i = 0; i < chunk.size(); i++) pending.add(i);
         try {
-            for (LlmClient c : clients) {
-                if (pending.isEmpty()) break;
-                if (c.available()) attempt(c, chunk, pending, done);
+            List<LlmClient> usable = clients.stream().filter(LlmClient::available).toList();
+            List<LlmClient> healthy = usable.stream().filter(c -> !health(c).skipped()).toList();
+            for (LlmClient c : healthy.isEmpty() ? usable : healthy) { // all failing: try them anyway
+                if (pending.isEmpty() || deadline - System.nanoTime() < MIN_CALL.toNanos()) break;
+                attempt(c, chunk, pending, done, deadline);
             }
         } catch (RuntimeException e) {
             log.error("unexpected compile error: {}", e.toString());
@@ -205,15 +249,25 @@ public class LlmRuleCompiler implements RuleCompiler {
     }
 
     /** One provider: a call, and one corrective retry if some items were invalid or missing. */
-    private void attempt(LlmClient c, List<Job> chunk, List<Integer> pending, Map<Integer, CompiledText> done) {
+    /** Not worth starting a provider call with less time than this left. */
+    static final Duration MIN_CALL = Duration.ofMillis(700);
+
+    private void attempt(LlmClient c, List<Job> chunk, List<Integer> pending, Map<Integer, CompiledText> done,
+            long deadline) {
         List<LlmClient.Message> msgs = new ArrayList<>();
         msgs.add(new LlmClient.Message("user", userMessage(chunk, pending)));
         int rounds = c.correctiveRetry() ? 2 : 1;
         for (int round = 0; round < rounds && !pending.isEmpty(); round++) {
+            long left = deadline - System.nanoTime();
+            if (left < MIN_CALL.toNanos()) return;
+            Duration timeout = timeoutFor(pending.size());
+            if (timeout.toNanos() > left) timeout = Duration.ofNanos(left);
             LlmClient.Reply reply;
             try {
-                reply = c.complete(SYSTEM_PROMPT, msgs, timeoutFor(pending.size()));
+                reply = c.complete(SYSTEM_PROMPT, msgs, timeout);
+                health(c).record(true);
             } catch (Exception e) {
+                health(c).record(false);
                 log.warn("{} failed: {}", c.name(), e.toString());
                 return;
             }

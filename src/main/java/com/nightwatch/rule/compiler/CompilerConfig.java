@@ -15,7 +15,7 @@ public record CompilerConfig(
         String anthropicKey, String geminiKey, String nvidiaKey,
         String claudeModel, String geminiModel, String nvidiaModel,
         String claudeEffort, Duration callTimeout, int rulesPerCall, double claudeBudgetUsd,
-        String claudeStrategy, String claudeHaikuModel) {
+        String claudeStrategy, String claudeHaikuModel, boolean warmup) {
 
     public static CompilerConfig fromEnv() {
         Map<String, String> env = new HashMap<>(readDotEnv(Path.of(".env")));
@@ -27,12 +27,24 @@ public record CompilerConfig(
                 env.getOrDefault("CLAUDE_MODEL", "claude-sonnet-5-5"),
                 blankToNull(env.get("GEMINI_MODEL")), // null: auto-discover
                 blankToNull(env.get("NVIDIA_MODEL")), // null: auto-discover
-                env.getOrDefault("CLAUDE_EFFORT", "medium"),
+                // NOT "CLAUDE_EFFORT": Claude Code exports that name with its own session effort (e.g. xhigh)
+                blankToNull(env.get("NIGHTWATCH_CLAUDE_EFFORT")), // null: no output_config at all
                 Duration.ofMillis(Long.parseLong(env.getOrDefault("COMPILER_TIMEOUT_MS", "5000"))),
                 Integer.parseInt(env.getOrDefault("COMPILER_RULES_PER_CALL", "4")),
                 Double.parseDouble(env.getOrDefault("CLAUDE_BUDGET_USD", "1.80")),
                 env.getOrDefault("CLAUDE_STRATEGY", "sonnet").strip().toLowerCase(java.util.Locale.ROOT),
-                env.getOrDefault("CLAUDE_HAIKU_MODEL", "claude-haiku-5-5"));
+                env.getOrDefault("CLAUDE_HAIKU_MODEL", "claude-haiku-5-5"),
+                Boolean.parseBoolean(env.getOrDefault("CLAUDE_WARMUP", String.valueOf(!onTestClasspath()))));
+    }
+
+    /** Warm-up defaults to off when JUnit is on the classpath (unit tests), on in the production jar. */
+    private static boolean onTestClasspath() {
+        try {
+            Class.forName("org.junit.jupiter.api.Test");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 
     /** Parses KEY=VALUE lines; ignores blanks, comments and an optional "export " prefix. */
